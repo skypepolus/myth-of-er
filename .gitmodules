@@ -1,0 +1,9 @@
+[submodule "moirai"]
+	path = moirai
+	url = git@github.com:skypepolus/moirai.git
+[submodule "moirae"]
+	path = moirae
+	url = git@github.com:skypepolus/moirae.git
+[submodule "ananke"]
+	path = ananke
+	url = git@github.com:skypepolus/ananke.git
