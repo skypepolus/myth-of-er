@@ -73,9 +73,10 @@ The wire protocol carries an explicit version in ananke. A change that breaks cl
 
 ## Documentation
 
+- [Stack architecture](./ARCHITECTURE.md)
 - Protocol specification: `ananke/docs/PROTOCOL.md`
 - Engine architecture, benchmarks and supported models: `moirae/`
-- Coordinator and UI: `moirai/`
+- Coordinator architecture, configuration and UI: `moirai/`
 
 ## License
 
