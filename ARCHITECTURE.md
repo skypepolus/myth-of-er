@@ -89,9 +89,11 @@ their limits.
   discovers tools, and invokes an allowlisted tool only on explicit request
   and confirmation. It is separate from the gateway and model. The server
   runs with the user's permissions; an allowlist is not a sandbox.
-- Model-driven MCP calls, IDE tool-call compatibility, and remote MCP
-  transports are not implemented. Python features are developed before
-  high-performance C versions.
+- An experimental, opt-in Python Granite path supports model-requested
+  semantic search of the current managed conversation through the local
+  history MCP server. General model-driven MCP calls, IDE tool-call
+  compatibility, and remote transports are not implemented. Python features
+  are developed before high-performance C versions.
 - The gateway is intended for local use and has no authentication. Python
   ownership coordination does not impose a global limit on concurrent models.
 
