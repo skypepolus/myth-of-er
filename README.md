@@ -56,6 +56,14 @@ git submodule update --init --recursive
 
 Requirements: Apple silicon Mac, macOS with Xcode command line tools, Python 3. Model weights and AOT files are generated into `~/.moirae`; see the moirae README for engine-specific tests, dependencies and model setup. There is currently no umbrella build or cross-repository test target.
 
+If the default `cc` cannot find macOS system headers but Xcode's macOS SDK is
+available, select its compiler for Moirai's build and tests:
+
+```bash
+make -C moirai CC='xcrun --sdk macosx clang'
+make -C moirai test CC='xcrun --sdk macosx clang'
+```
+
 ## Versions
 
 Each commit pins a combination of the three components. To move a component forward:
