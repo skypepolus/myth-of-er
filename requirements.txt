@@ -1,0 +1,3 @@
+-r moirai/requirements-vector.txt
+-r moirai/requirements-mcp.txt
+-r ananke/tools/qwen_export/requirements.txt

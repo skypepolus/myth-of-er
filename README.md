@@ -56,6 +56,15 @@ git submodule update --init --recursive
 
 Requirements: Apple silicon Mac, macOS with Xcode command line tools, Python 3. Model weights and AOT files are generated into `~/.moirae`; see the moirae README for engine-specific tests, dependencies and model setup. There is currently no umbrella build or cross-repository test target.
 
+Use one repository-root Python 3.12 environment for all three components:
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+The `.venv`, `.venv-*`, and `.venv_*` patterns are ignored in every component.
+
 If the default `cc` cannot find macOS system headers but Xcode's macOS SDK is
 available, select its compiler for Moirai's build and tests:
 
