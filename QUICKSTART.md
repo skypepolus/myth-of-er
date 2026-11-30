@@ -58,21 +58,31 @@ dashboard does.
 
 ## 3. Start the gateway
 
-The dashboard does not start the gateway: its Settings tab shows the environment and the command to run, but there is
-no launch button, so start it from a terminal:
+**With the dashboard.** Select the installation (**default**) in the window, open the **Settings** tab and use the
+**Gateway** box at the top: choose the default model, check the port (it proposes the first free one from 8080) and
+press **Start**. It starts the gateway with the settings chosen below it (default system prompt, built-in MCP servers),
+shows `Running at http://127.0.0.1:8080/v1`, and offers **Copy URL**, **Stop** and the gateway's log. The sidebar
+shows the port of a running gateway. The gateway is detached: it keeps running when you close the dashboard, and the
+dashboard finds it again when you reopen it. In the terminal dashboard, `u` starts a gateway and `h` stops it.
+
+**From the command line** (the same thing):
 
 ```bash
+python3 ananke/tools/ananke_dash.py start default [--port 8080] [--model qwen3.8-27b-q4_k_m]
+python3 ananke/tools/ananke_dash.py log default      # the end of its log
+python3 ananke/tools/ananke_dash.py stop default
+```
+
+**By hand.** The gateway finds the chat-template catalog from the directory it runs in, so name it when you start from
+elsewhere:
+
+```bash
+export ANANKE_CHAT_TEMPLATES="$PWD/ananke/chat_templates.json"       # from the root of this repository
 ~/.moirai/bin/moirai --discover > moirai.json   # a configuration for the models you have installed (default: the first one)
 ~/.moirai/bin/moirai --config moirai.json       # http://127.0.0.1:8080/v1
 ```
 
-To start it with the settings chosen in the dashboard (the default system prompt, the built-in MCP servers), run it
-through the dashboard, which sets the environment and then becomes the gateway:
-
-```bash
-python3 ananke/tools/ananke_dash.py run default -- ~/.moirai/bin/moirai --config moirai.json
-```
-
+(`ananke_dash.py run default -- ~/.moirai/bin/moirai --config moirai.json` does the same with the dashboard's settings.)
 The Python gateway is the same service: `python3 -m moirai --config moirai.json` from the `moirai` directory.
 
 Check it from another terminal:
@@ -168,6 +178,8 @@ Tips:
 | What you see | What to do |
 | --- | --- |
 | Connection refused | The gateway is not running, or uses another port (`--port`). |
+| `moirai: invalid chat_template ...` | The gateway cannot find the chat-template catalog: start it from the dashboard, or set `ANANKE_CHAT_TEMPLATES` to `ananke/chat_templates.json` (see section 3). |
+| `port 8080 on 127.0.0.1 is in use` | Something else listens there; use another port (the dashboard proposes a free one). |
 | Chatbox lists no models | Add the model ID by hand; the gateway answers `/v1/models` with what is in `moirai.json`. |
 | First reply takes very long | The engine is loading the weights; wait, and check the gateway's terminal for engine messages. |
 | HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `client_tools: true` for Continue. |
