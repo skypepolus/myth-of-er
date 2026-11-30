@@ -18,14 +18,11 @@ Priority now is general usability for end users (see "Deferred").
 
 4. **Dashboard.** There is no button to launch the engine itself (only the gateway), and no approval hooks for the
    client's tools. Neither has been requested.
-5. **Granite-H and RWKV-7 client tools are the thin ones.** A system message (also the dashboard's default prompt) is
-   not part of their tools prompt, they make one call per reply, a replay writes call IDs as `call_1`, `call_2`, ... and
-   non-ASCII text in a call or result is escaped in the Python gateway's replay and written as is in the C gateway's.
-   Granite-H-Small Q4_K_M fixed a bug through `moirai-chat --workspace` live, after several failed edits that it
-   corrected. A stateless request that has to start a new engine session still sends only its last message in the Python
-   gateway and the whole history in the C gateway.
-6. **A managed conversation takes tool results whatever its last message was.** Both gateways accept `tool` messages
-   even when the record does not end with a call (a client's mistake then writes a result no call asked for).
+5. **Granite-H and RWKV-7 client tools are the thin ones.** They make one call per reply, a replay writes call IDs as
+   `call_1`, `call_2`, ... and non-ASCII text in a call or result is escaped in the Python gateway's replay and written
+   as is in the C gateway's. Granite-H-Small Q4_K_M fixed a bug through `moirai-chat --workspace` live, after several
+   failed edits that it corrected. A stateless request that has to start a new engine session still sends only its last
+   message in the Python gateway and the whole history in the C gateway.
 
 ## Later
 
