@@ -17,8 +17,9 @@ PYTHON ?= python3
 MOIRAE_PREFIX ?= $(if $(MOIRAE_PATH),$(MOIRAE_PATH),$(HOME)/.moirae)
 MOIRAI_PREFIX ?= $(if $(MOIRAI_PATH),$(MOIRAI_PATH),$(HOME)/.moirai)
 
-# moirae's targets to build. The Qwen engines build every precision; moirae_quantize makes Q4_K_M weights from FP16.
-ENGINES ?= qwen3_5_all qwen3_5_v35_all moirae_quantize
+# moirae's targets to build. The Qwen engines build every precision; moirae_quantize makes Q4_K_M weights from FP16;
+# minilm is the embedder of history search (it needs its weights too, installed from the dashboard).
+ENGINES ?= qwen3_5_all qwen3_5_v35_all moirae_quantize minilm
 
 # Bare `cc` may lack the macOS SDK headers; the Xcode compiler through xcrun always has them.
 ifeq ($(origin CC),default)

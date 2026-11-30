@@ -15,7 +15,7 @@ For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB 
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
 make check      # optional: looks for Xcode, the Metal compiler, Python 3.9+ and sqlite3
-make            # the Qwen3.8 and Qwen3.5 engines, the quantizer and the C gateway
+make            # the Qwen3.8 and Qwen3.5 engines, the quantizer, the MiniLM embedder and the C gateway
 make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PATH, $MOIRAI_PATH)
 ```
 
@@ -40,7 +40,12 @@ the switch, and a **This Mac** box that checks your free disk space and memory b
 is disabled when the disk cannot take it. A bar shows the progress, and Cancel removes the partly written files. The
 download takes as long as your connection does (about 36 minutes at 25 MB/s).
 
-**In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks.
+Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want history search: with it, a managed
+conversation (the dashboard, the terminal, `moirai_session_id`) lets Qwen search its own earlier messages. Chatbox and
+Continue keep their own history and don't use it.
+
+**In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks (and
+offers MiniLM).
 
 **From the command line** (the same thing, with no screen):
 
