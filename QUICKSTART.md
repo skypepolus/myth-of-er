@@ -4,23 +4,75 @@ This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat wi
 [Continue CLI](https://docs.continue.dev) (`cn`, a coding agent for the terminal). Both talk to **moirai**, the
 OpenAI-compatible gateway of this repository, which drives a **moirae** engine on your Mac's GPU.
 
-You need an Apple silicon Mac with Xcode command line tools, Python 3, and at least one model installed under
-`~/.moirae` (see the [moirae README](moirae/README.md) for engines and weights, or
-[ananke/docs/DASHBOARD.md](ananke/docs/DASHBOARD.md) to install one from the dashboard).
+You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or later). The steps are: build the
+programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then connect a client (4, 5).
+For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB free while they are made) and about
+21 GiB of memory to run them.
 
-## 1. Build and start the gateway
+## 1. Build the programs
 
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
+make -C moirae qwen3_5_all         # the Qwen3.8 / Qwen3.5 engine (other models have their own targets; see moirae/README.md)
+make -C moirae moirae_quantize     # makes the Q4_K_M weights from the FP16 ones; the dashboard's installer finds it here
+make -C moirae install             # copies the engine to ~/.moirae/bin (or $MOIRAE_PATH/bin)
 make -C moirai                     # the C gateway; no Python needed to run it
 make -C moirai install             # copies it to ~/.moirai/bin (or $MOIRAI_PATH/bin)
+```
 
+If `make` cannot find system headers, add `CC="xcrun --sdk macosx clang"` to each command.
+
+## 2. Download a model with the dashboard
+
+The dashboard (`ananke/tools/ananke_dash.py`) streams a model's weights from Hugging Face into `~/.moirae`, converting
+them as they arrive, so the 52 GiB checkpoint is never stored. Open it in the terminal, or as a window:
+
+```bash
+python3 ananke/tools/ananke_dash.py tui                      # in the terminal
+ananke/app/AnankeDashboard/bundle.sh ~/Applications          # or build the window, then open AnankeDashboard from there
+```
+
+**In the window:** select **default** in the sidebar, open the **Models** tab and press **Install…** beside
+**qwen3.8-27b**. The sheet offers the precisions to make (**Q4_K_M** needs about 21 GiB of memory, so a 32 GiB Mac runs
+it comfortably and a 24 GiB one only just; FP16 needs about 56 GiB), links to the model's license, which you accept with
+the switch, and a **This Mac** box that checks your free disk space and memory before anything is downloaded. Install
+is disabled when the disk cannot take it. A bar shows the progress, and Cancel removes the partly written files. The
+download takes as long as your connection does (about 36 minutes at 25 MB/s).
+
+**In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks.
+
+**From the command line** (the same thing, with no screen):
+
+```bash
+python3 ananke/tools/ananke_dash.py models default           # what can be installed, and what you already have
+python3 ananke/tools/ananke_dash.py preflight default qwen3.8-27b --precision q4_k_m
+python3 ananke/tools/ananke_dash.py install default qwen3.8-27b --precision q4_k_m --accept-license apache-2.0
+```
+
+`--accept-license` must name the model's own license (`apache-2.0` for Qwen). When the install finishes, the weights
+are in `~/.moirae/bin/qwen3.8-27b/q4_k_m/`. To try things out without touching your main installation, clone it into a
+sandbox first (**Clone default** in the window, or `ananke_dash.py clone NAME PATH`): programs are copied and the
+weights are linked, not duplicated. See [ananke/docs/DASHBOARD.md](ananke/docs/DASHBOARD.md) for everything else the
+dashboard does.
+
+## 3. Start the gateway
+
+The dashboard does not start the gateway: its Settings tab shows the environment and the command to run, but there is
+no launch button, so start it from a terminal:
+
+```bash
 ~/.moirai/bin/moirai --discover > moirai.json   # a configuration for the models you have installed (default: the first one)
 ~/.moirai/bin/moirai --config moirai.json       # http://127.0.0.1:8080/v1
 ```
 
-If `make` cannot find system headers, build with `make -C moirai CC="xcrun --sdk macosx clang"`.
+To start it with the settings chosen in the dashboard (the default system prompt, the built-in MCP servers), run it
+through the dashboard, which sets the environment and then becomes the gateway:
+
+```bash
+python3 ananke/tools/ananke_dash.py run default -- ~/.moirai/bin/moirai --config moirai.json
+```
+
 The Python gateway is the same service: `python3 -m moirai --config moirai.json` from the `moirai` directory.
 
 Check it from another terminal:
@@ -36,7 +88,7 @@ Model IDs look like `qwen3.8-27b-q4_k_m` or `granite-4.0-h-small-q4_k_m`. In `/v
 The engine starts on the first request, so that request takes several seconds (longer for a large model). One model
 is loaded at a time; asking for another one replaces it.
 
-## 2. Chatbox
+## 4. Chatbox
 
 1. Open **Settings → Model Providers**, add a provider and choose the **OpenAI API** (OpenAI-compatible) type. The
    labels vary a little between Chatbox versions.
@@ -57,7 +109,7 @@ Things that help:
   reads `enable_thinking` and `reasoning_effort` from the request body to shorten or skip it; if your Chatbox version
   has no way to add such fields, you will see the reasoning in the message.
 
-## 3. Continue CLI
+## 5. Continue CLI
 
 Install it and point it at the gateway:
 
@@ -111,7 +163,7 @@ Tips:
 - While Continue works, no other client can use the model: one generation runs at a time, a few requests may wait in
   line, and further ones get HTTP 429 or 503 with `Retry-After`.
 
-## 4. If something is wrong
+## 6. If something is wrong
 
 | What you see | What to do |
 | --- | --- |
