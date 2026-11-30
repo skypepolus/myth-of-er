@@ -103,6 +103,17 @@ Model IDs look like `qwen3.8-27b-q4_k_m` or `granite-4.0-h-small-q4_k_m`. In `/v
 The engine starts on the first request, so that request takes several seconds (longer for a large model). One model
 is loaded at a time; asking for another one replaces it.
 
+**A client that keeps the conversation.** Chatbox and Continue send the whole transcript every time. To let the gateway
+keep it (and so history search, wake-ups from timers, and conversations you can list and resume), use its own client,
+from the `moirai` directory:
+
+```bash
+python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m      # a new conversation
+python3 -m moirai.chat --last                                                      # go on with the newest
+```
+
+More in [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
+
 ## 4. Chatbox
 
 1. Open **Settings → Model Providers**, add a provider and choose the **OpenAI API** (OpenAI-compatible) type. The
