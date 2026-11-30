@@ -35,7 +35,25 @@ Priority now is general usability for end users (see "Deferred").
 ## Deferred by decision
 
 - **GitHub Actions workflows** (`ci.yml`, `live.yml`): do not run or fix them until another developer joins the project.
-- **Comparison with llama.cpp and other engines:** until the project is generally usable for end users.
+- **Comparison with llama.cpp and other engines:** until the project is generally usable for end users. When it is done,
+  llama.cpp alone is not enough. Nothing below has been run or checked yet; first check which tools support each model
+  (Qwen3.8's DeltaNet layers are hybrid, and RWKV-7 and Mamba are recurrent).
+  - *Engine speed and memory* (the same model, quantisation, context and greedy decoding for each; prefill and decode
+    tokens per second, time to first token, load time, resident memory):
+    - **llama.cpp** with its Metal backend, the usual reference, on the same Q4_K_M source weights.
+    - **MLX / mlx-lm**, Apple's own framework and the closest peer on Apple silicon. Its quantisation differs, so compare
+      at a similar bits-per-weight and say so.
+    - **Other engines that run the odd architectures**, per model, as found by the check above.
+  - *Correctness:* **Hugging Face Transformers** as the ground truth (logits, or the first N greedy tokens), reusing the
+    method of the existing oracle tests. Speed means little if the outputs drift.
+  - *What the engines above do not cover:*
+    - **Long agent loops:** 30 or more tool rounds, total time and time per round, against llama-server with prompt
+      caching and against a client that sends the whole transcript each time (such as Continue).
+    - **Suspend and resume:** resume time against a cold reload of the same conversation.
+    - **Setup effort for end users:** time from a fresh Mac to a first reply with Moirai, Ollama and LM Studio (which
+      wrap the engines above). This is a usability comparison, not a speed one.
+  - *Method, every time:* warm-up runs, several repeats with the median and the spread, single-user load, the exact
+    versions, models, quantisations and context sizes written down, and power and thermals noted (Macs throttle).
 
 ## Older, lower priority
 
