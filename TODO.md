@@ -18,11 +18,14 @@ Priority now is general usability for end users (see "Deferred").
 
 4. **Idle suspend cannot be switched on from the dashboard.** Model discovery and the dashboard never write
    `pressure_suspend`, so it has to be added to `moirai.json` by hand.
-5. **No launcher for the client.** `python -m moirai.chat` must be run from the `moirai/` directory, and `make install`
-   installs no command for it.
-6. **Managed client tools are Qwen only.** Granite-H and RWKV-7 keep to the stateless way (the client sends the history).
-7. **Dashboard.** There is no button to launch the engine itself (only the gateway), and no approval hooks for the
+5. **Managed client tools are Qwen only.** Granite-H and RWKV-7 keep to the stateless way (the client sends the history).
+6. **Dashboard.** There is no button to launch the engine itself (only the gateway), and no approval hooks for the
    client's tools. Neither has been requested.
+
+## Later
+
+- **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
+  and options would stay.
 
 ## Deferred by decision
 

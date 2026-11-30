@@ -1,7 +1,7 @@
 # Quickstart: Chatbox and the Moirai client
 
 This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat window) and in the **Moirai client**
-(`python -m moirai.chat`, a terminal chat that can also work on a project of yours as a coding agent). Both talk to
+(`moirai-chat`, a terminal chat that can also work on a project of yours as a coding agent). Both talk to
 **moirai**, the OpenAI-compatible gateway of this repository, which drives a **moirae** engine on your Mac's GPU.
 
 You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or later). The steps are: build the
@@ -20,7 +20,8 @@ make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PAT
 ```
 
 `make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
-from any directory. Other models have their own engine targets (`make ENGINES=granite_all`, or see
+from any directory, and the chat client as the command `~/.moirai/bin/moirai-chat` (see section 5; add `~/.moirai/bin`
+to your `PATH` to type just `moirai-chat`). Other models have their own engine targets (`make ENGINES=granite_all`, or see
 `moirae/README.md`); `make help` lists everything, including `make app` for the dashboard window.
 
 ## 2. Download a model with the dashboard
@@ -129,15 +130,18 @@ Things that help:
 
 Chatbox sends the whole transcript with every message. The Moirai client does not: it sends only the new message and lets
 the gateway keep the conversation, so you get history search, wake-ups from timers, and conversations you can list and
-resume. It needs only Python 3 (nothing to install) and can run on another machine than the gateway. Run it from the
-`moirai` directory of the repository:
+resume. It is the command `moirai-chat`, which `make install` put in `~/.moirai/bin`; it needs only Python 3 (the one
+from the Xcode command line tools will do) and can run on another machine than the gateway (`make install-client PREFIX=DIR`
+in `moirai/` writes just the client, as `DIR/bin/moirai-chat` and `DIR/lib/moirai-chat`; copy both, keeping that layout).
 
 ```bash
-cd moirai
-python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m      # a new conversation
-python3 -m moirai.chat --list                                                      # the newest conversations
-python3 -m moirai.chat --last                                                      # go on with the newest
+export PATH="$HOME/.moirai/bin:$PATH"     # once, or put this line in ~/.zshrc
+moirai-chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m      # a new conversation
+moirai-chat --list                                                      # the newest conversations
+moirai-chat --last                                                      # go on with the newest
 ```
+
+(From a checkout without installing, `python3 -m moirai.chat ...` in the `moirai` directory does the same.)
 
 `--url` defaults to `$MOIRAI_URL` (use the port your gateway really has; the dashboard proposes a free one), and
 `--token-env VAR` names the variable that holds a bearer token if the gateway wants one. Type a message and press
@@ -150,7 +154,7 @@ saved to resume later; `--keep` leaves it open.
 on the gateway (the gateway may be another computer, or another user's):
 
 ```bash
-python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m --workspace ~/my-project
+moirai-chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m --workspace ~/my-project
 ```
 
 The model can then read files, search them, edit them and run commands, such as your tests, in that directory. It reads
