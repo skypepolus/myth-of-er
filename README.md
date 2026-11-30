@@ -1,6 +1,6 @@
 # myth-of-er
 
-Umbrella repository for a local LLM stack on Apple silicon. It pins a commit of each component; build and test commands currently live in the component repositories.
+Umbrella repository for a local LLM stack on Apple silicon. It pins a commit of each component; a root `Makefile` builds, tests and installs them together.
 
 In Plato's *Myth of Er*, the three Moirai spin, measure and cut the thread of each life on the spindle of Ananke. The stack is named after them.
 
@@ -44,11 +44,14 @@ Want to chat or code with a local model right away? See [QUICKSTART.md](QUICKSTA
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
-make -C moirae       # build the default Qwen engine
-make -C moirai       # build the C gateway
-make -C ananke test  # converter tests; see ananke/Makefile for dependencies
-make -C moirai test  # Python and C gateway tests against a fake session
+make                 # build the Qwen3.8 / Qwen3.5 engines and the C gateway
+make install         # copy them to ~/.moirae and ~/.moirai (MOIRAE_PATH / MOIRAI_PATH choose another place)
+make test            # ananke and moirai tests (no model weights needed; about ten minutes)
+make help            # every target: check, venv, app (the dashboard window), uninstall, clean
 ```
+
+The components still build on their own (`make -C moirae <engine>`, `make -C moirai`, `make -C ananke test`); the root
+`ENGINES` variable picks other moirae targets (`make ENGINES=granite_all`).
 
 Already cloned without submodules:
 
@@ -56,7 +59,7 @@ Already cloned without submodules:
 git submodule update --init --recursive
 ```
 
-Requirements: Apple silicon Mac, macOS with Xcode command line tools, Python 3. Model weights and AOT files are generated into `~/.moirae`; see the moirae README for engine-specific tests, dependencies and model setup. There is currently no umbrella build or cross-repository test target.
+Requirements: Apple silicon Mac, macOS with Xcode command line tools, Python 3. Model weights and AOT files are generated into `~/.moirae`; see the moirae README for engine-specific tests, dependencies and model setup. The root `make test` does not run the engine tests, which need weights.
 
 Use one repository-root Python 3.12 environment for all three components:
 

@@ -1,0 +1,112 @@
+# Umbrella build, test and install for ananke, moirae and moirai (Apple silicon, macOS with Xcode).
+#
+#   make              build the engines (Qwen3.8 and Qwen3.5) and the gateway
+#   make install      copy them to ~/.moirae and ~/.moirai (see MOIRAE_PATH, MOIRAI_PATH below)
+#   make test         ananke and moirai tests (no model weights needed)
+#   make help         every target
+#
+# Other engines are built in moirae: `make ENGINES=granite_all` here, or `make -C moirae <target>` (README of moirae).
+# The two sub-projects remain usable on their own; this file only calls them.
+
+.DEFAULT_GOAL := all
+
+PYTHON ?= python3
+
+# Where `make install` puts things: $MOIRAE_PATH / $MOIRAI_PATH when set (absolute; empty means the default), else
+# ~/.moirae and ~/.moirai. A sandbox: make install MOIRAE_PATH=/some/where/moirae MOIRAI_PATH=/some/where/moirai
+MOIRAE_PREFIX ?= $(if $(MOIRAE_PATH),$(MOIRAE_PATH),$(HOME)/.moirae)
+MOIRAI_PREFIX ?= $(if $(MOIRAI_PATH),$(MOIRAI_PATH),$(HOME)/.moirai)
+
+# moirae's targets to build. The Qwen engines build every precision; moirae_quantize makes Q4_K_M weights from FP16.
+ENGINES ?= qwen3_5_all qwen3_5_v35_all moirae_quantize
+
+# Bare `cc` may lack the macOS SDK headers; the Xcode compiler through xcrun always has them.
+ifeq ($(origin CC),default)
+CC := xcrun --sdk macosx clang
+endif
+
+# The checkout's virtual environment (make venv), when there is one, comes first for the tests' `python3`.
+ifneq ($(wildcard $(CURDIR)/.venv/bin/python3),)
+export PATH := $(CURDIR)/.venv/bin:$(PATH)
+endif
+
+CATALOG = ananke/chat_templates.json
+APPDIR ?= $(CURDIR)/build
+
+.PHONY: all engines gateway check install uninstall test test-ananke test-moirai venv app install-app clean help
+
+all: engines gateway
+
+help:
+	@echo "make               build the engines ($(ENGINES)) and the gateway"
+	@echo "make install       install under $(MOIRAE_PREFIX) and $(MOIRAI_PREFIX)"
+	@echo "make uninstall     remove what install wrote (weights and conversations stay)"
+	@echo "make test          ananke and moirai tests"
+	@echo "make check         look for the tools the build needs"
+	@echo "make venv          create .venv with the Python packages the tests and MCP servers use"
+	@echo "make app           build the dashboard window, AnankeDashboard.app, into $(APPDIR)"
+	@echo "make install-app   the same, into ~/Applications"
+	@echo "make clean         remove build products (installed files stay)"
+	@echo "variables: MOIRAE_PATH MOIRAI_PATH ENGINES CC PYTHON APPDIR"
+
+check:
+	@sysctl -n hw.optional.arm64 2>/dev/null | grep -qv '^0$$' || { echo "this needs an Apple silicon Mac"; exit 1; }
+	@xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { echo "Xcode command line tools are missing: xcode-select --install"; exit 1; }
+	@xcrun --sdk macosx metal --version >/dev/null 2>&1 || { echo "the Metal compiler is missing: install Xcode (the command line tools alone lack it) and run xcodebuild -downloadComponent MetalToolchain"; exit 1; }
+	@$(PYTHON) -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "$(PYTHON) is older than Python 3.9"; exit 1; }
+	@echo '#include <sqlite3.h>' | $(CC) -E -x c - -o /dev/null 2>/dev/null || { echo "sqlite3.h was not found by $(CC)"; exit 1; }
+	@echo "tools found: $$(xcrun --sdk macosx clang --version | head -1), $$($(PYTHON) --version)"
+
+engines: check
+	$(MAKE) -C moirae $(ENGINES)
+
+gateway: check
+	$(MAKE) -C moirai all CC="$(CC)"
+
+# Builds, then copies. The engines are installed with everything else built in moirae/build (moirae's own install), so
+# an engine built earlier by hand is installed too.
+install: all
+	@case "$(MOIRAE_PREFIX)" in /*) ;; *) echo "MOIRAE_PATH $(MOIRAE_PREFIX) is not an absolute path"; exit 1;; esac
+	@case "$(MOIRAI_PREFIX)" in /*) ;; *) echo "MOIRAI_PATH $(MOIRAI_PREFIX) is not an absolute path"; exit 1;; esac
+	$(MAKE) -C moirae install PREFIX="$(MOIRAE_PREFIX)"
+	$(MAKE) -C moirai install PREFIX="$(MOIRAI_PREFIX)"
+	@# The dashboard's installer looks for the quantizer here, and the gateway for its chat templates.
+	@if test -x moirae/build/moirae_quantize; then install -m 755 moirae/build/moirae_quantize "$(MOIRAE_PREFIX)/bin/moirae_quantize" && echo "installed $(MOIRAE_PREFIX)/bin/moirae_quantize"; fi
+	@mkdir -p "$(MOIRAI_PREFIX)/share"
+	install -m 644 $(CATALOG) "$(MOIRAI_PREFIX)/share/chat_templates.json"
+	@echo
+	@echo "Installed. Model weights come next: python3 ananke/tools/ananke_dash.py tui (Models, n), or see QUICKSTART.md."
+	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json"
+
+uninstall:
+	$(MAKE) -C moirae uninstall PREFIX="$(MOIRAE_PREFIX)"
+	rm -f "$(MOIRAE_PREFIX)/bin/moirae_quantize"
+	$(MAKE) -C moirai uninstall PREFIX="$(MOIRAI_PREFIX)"
+	rm -f "$(MOIRAI_PREFIX)/share/chat_templates.json"
+	-rmdir "$(MOIRAI_PREFIX)/share" 2>/dev/null
+
+test: test-ananke test-moirai
+
+test-ananke:
+	$(MAKE) -C ananke test CC="$(CC)" PYTHON="$(PYTHON)"
+
+test-moirai:
+	$(MAKE) -C moirai test CC="$(CC)" PYTHON="$(PYTHON)"
+
+venv:
+	$(PYTHON) -m venv .venv
+	.venv/bin/pip install --upgrade pip
+	.venv/bin/pip install -r requirements.txt
+
+# The dashboard window (needs Swift from Xcode). It is a bundle you open like any application.
+app:
+	ananke/app/AnankeDashboard/bundle.sh "$(APPDIR)"
+
+install-app:
+	mkdir -p "$(HOME)/Applications"
+	$(MAKE) app APPDIR="$(HOME)/Applications"
+
+clean:
+	$(MAKE) -C moirae clean
+	$(MAKE) -C moirai clean
+	rm -rf build

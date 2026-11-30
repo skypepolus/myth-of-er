@@ -14,14 +14,14 @@ For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB 
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
-make -C moirae qwen3_5_all         # the Qwen3.8 / Qwen3.5 engine (other models have their own targets; see moirae/README.md)
-make -C moirae moirae_quantize     # makes the Q4_K_M weights from the FP16 ones; the dashboard's installer finds it here
-make -C moirae install             # copies the engine to ~/.moirae/bin (or $MOIRAE_PATH/bin)
-make -C moirai                     # the C gateway; no Python needed to run it
-make -C moirai install             # copies it to ~/.moirai/bin (or $MOIRAI_PATH/bin)
+make check      # optional: looks for Xcode, the Metal compiler, Python 3.9+ and sqlite3
+make            # the Qwen3.8 and Qwen3.5 engines, the quantizer and the C gateway
+make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PATH, $MOIRAI_PATH)
 ```
 
-If `make` cannot find system headers, add `CC="xcrun --sdk macosx clang"` to each command.
+`make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
+from any directory. Other models have their own engine targets (`make ENGINES=granite_all`, or see
+`moirae/README.md`); `make help` lists everything, including `make app` for the dashboard window.
 
 ## 2. Download a model with the dashboard
 
@@ -30,7 +30,7 @@ them as they arrive, so the 52 GiB checkpoint is never stored. Open it in the te
 
 ```bash
 python3 ananke/tools/ananke_dash.py tui                      # in the terminal
-ananke/app/AnankeDashboard/bundle.sh ~/Applications          # or build the window, then open AnankeDashboard from there
+make install-app                                             # or build the window into ~/Applications and open it
 ```
 
 **In the window:** select **default** in the sidebar, open the **Models** tab and press **Install…** beside
@@ -73,16 +73,16 @@ python3 ananke/tools/ananke_dash.py log default      # the end of its log
 python3 ananke/tools/ananke_dash.py stop default
 ```
 
-**By hand.** The gateway finds the chat-template catalog from the directory it runs in, so name it when you start from
-elsewhere:
+**By hand.**
 
 ```bash
-export ANANKE_CHAT_TEMPLATES="$PWD/ananke/chat_templates.json"       # from the root of this repository
 ~/.moirai/bin/moirai --discover > moirai.json   # a configuration for the models you have installed (default: the first one)
 ~/.moirai/bin/moirai --config moirai.json       # http://127.0.0.1:8080/v1
 ```
 
-(`ananke_dash.py run default -- ~/.moirai/bin/moirai --config moirai.json` does the same with the dashboard's settings.)
+(`ananke_dash.py run default -- ~/.moirai/bin/moirai --config moirai.json` does the same with the dashboard's settings.
+A gateway built but not installed finds its catalog only from `moirai/`; set `ANANKE_CHAT_TEMPLATES` to
+`ananke/chat_templates.json` otherwise.)
 The Python gateway is the same service: `python3 -m moirai --config moirai.json` from the `moirai` directory.
 
 Check it from another terminal:
@@ -178,7 +178,7 @@ Tips:
 | What you see | What to do |
 | --- | --- |
 | Connection refused | The gateway is not running, or uses another port (`--port`). |
-| `moirai: invalid chat_template ...` | The gateway cannot find the chat-template catalog: start it from the dashboard, or set `ANANKE_CHAT_TEMPLATES` to `ananke/chat_templates.json` (see section 3). |
+| `moirai: invalid chat_template ...` | The gateway cannot find the chat-template catalog: run `make install`, start it from the dashboard, or set `ANANKE_CHAT_TEMPLATES` to `ananke/chat_templates.json`. |
 | `port 8080 on 127.0.0.1 is in use` | Something else listens there; use another port (the dashboard proposes a free one). |
 | Chatbox lists no models | Add the model ID by hand; the gateway answers `/v1/models` with what is in `moirai.json`. |
 | First reply takes very long | The engine is loading the weights; wait, and check the gateway's terminal for engine messages. |
