@@ -115,7 +115,7 @@ Things that help:
 - Chatbox sends the whole conversation each time. When it matches what the engine already holds, Moirai sends only the
   new message, so replies stay quick however long the chat is. Editing or regenerating an earlier message re-reads the
   history once.
-- Qwen3.8 thinks before it answers, and the reply contains the reasoning between `<think>` and `</think>`. Moirai
+- Qwen3.8 thinks before it answers, and the reply starts with the reasoning, then `</think>` (the opening `<think>` is part of the prompt), then the answer. Moirai
   reads `enable_thinking` and `reasoning_effort` from the request body to shorten or skip it; if your Chatbox version
   has no way to add such fields, you will see the reasoning in the message.
 
