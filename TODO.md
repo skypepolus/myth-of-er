@@ -34,7 +34,9 @@ Priority now is general usability for end users (see "Deferred").
 
 ## Deferred by decision
 
-- **GitHub Actions workflows** (`ci.yml`, `live.yml`): do not run or fix them until another developer joins the project.
+- **GitHub Actions workflows:** `ci.yml` and `live.yml` were removed. Bring them back when another developer joins the
+  project (they are in `moirai` commit `f5a5398`), run them once and fix what the hosted environment shows. The `make
+  ci-fast`, `make ci-sanitize`, `make live` and `make fuzz` targets they ran remain.
 - **Comparison with llama.cpp and other engines:** until the project is generally usable for end users. When it is done,
   llama.cpp alone is not enough. Nothing below has been run or checked yet; first check which tools support each model
   (Qwen3.8's DeltaNet layers are hybrid, and RWKV-7 and Mamba are recurrent).
