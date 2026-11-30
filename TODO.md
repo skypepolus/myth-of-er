@@ -26,6 +26,8 @@ Priority now is general usability for end users (see "Deferred").
 
 - **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
   and options would stay.
+- **A Moirai client GUI**, once the client CLI is mature: a window for the same conversations, history, tools and
+  approvals (the dashboard's SwiftUI app is the starting point for a native one).
 - **No Python dependency in any runtime.** Port what still needs `python3` when it runs (the chat client, the dashboard
   and the model installer and converters, and anything else found) to C99 or native code, and keep the Python code as the
   reference implementation that the native one is tested against, as the Python gateway already is for the C gateway.
