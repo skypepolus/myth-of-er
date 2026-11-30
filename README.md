@@ -39,7 +39,7 @@ myth-of-er/
 
 ## Getting started
 
-Want to chat or code with a local model right away? See [QUICKSTART.md](QUICKSTART.md) for Chatbox and Continue CLI.
+Want to chat or code with a local model right away? See [QUICKSTART.md](QUICKSTART.md) for Chatbox and the Moirai client.
 
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git

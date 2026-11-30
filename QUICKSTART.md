@@ -1,8 +1,8 @@
-# Quickstart: Chatbox and Continue CLI
+# Quickstart: Chatbox and the Moirai client
 
-This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat window) and in
-[Continue CLI](https://docs.continue.dev) (`cn`, a coding agent for the terminal). Both talk to **moirai**, the
-OpenAI-compatible gateway of this repository, which drives a **moirae** engine on your Mac's GPU.
+This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat window) and in the **Moirai client**
+(`python -m moirai.chat`, a terminal chat that can also work on a project of yours as a coding agent). Both talk to
+**moirai**, the OpenAI-compatible gateway of this repository, which drives a **moirae** engine on your Mac's GPU.
 
 You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or later). The steps are: build the
 programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then connect a client (4, 5).
@@ -41,8 +41,8 @@ is disabled when the disk cannot take it. A bar shows the progress, and Cancel r
 download takes as long as your connection does (about 36 minutes at 25 MB/s).
 
 Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want history search: with it, a managed
-conversation (the dashboard, the terminal, `moirai_session_id`) lets Qwen search its own earlier messages. Chatbox and
-Continue keep their own history and don't use it.
+conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages. Chatbox keeps its
+own history and doesn't use it.
 
 **In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks (and
 offers MiniLM).
@@ -98,28 +98,11 @@ curl -s http://127.0.0.1:8080/v1/models       # the model IDs to use below, with
 ```
 
 Model IDs look like `qwen3.8-27b-q4_k_m` or `granite-4.0-h-small-q4_k_m`. In `/v1/models`, a model with
-`"client_tools": true` can be used by an agent such as Continue; the others are chat-only.
+`"client_tools": true` can be given tools by its client (the Moirai client's `--workspace`, or an agent such as
+Continue); the others are chat-only.
 
 The engine starts on the first request, so that request takes several seconds (longer for a large model). One model
 is loaded at a time; asking for another one replaces it.
-
-**A client that keeps the conversation.** Chatbox and Continue send the whole transcript every time. To let the gateway
-keep it (and so history search, wake-ups from timers, and conversations you can list and resume), use its own client,
-from the `moirai` directory:
-
-```bash
-python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m      # a new conversation
-python3 -m moirai.chat --last                                                      # go on with the newest
-```
-
-To let a Qwen model work on a project, give it tools that run on your machine (reading is automatic; edits and commands
-ask you first):
-
-```bash
-python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m --workspace ~/my-project
-```
-
-More in [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
 
 ## 4. Chatbox
 
@@ -142,59 +125,60 @@ Things that help:
   reads `enable_thinking` and `reasoning_effort` from the request body to shorten or skip it; if your Chatbox version
   has no way to add such fields, you will see the reasoning in the message.
 
-## 5. Continue CLI
+## 5. The Moirai client
 
-Install it and point it at the gateway:
-
-```bash
-npm i -g @continuedev/cli
-```
-
-`~/.continue/config.yaml`:
-
-```yaml
-name: Local Moirai
-version: 1.0.0
-schema: v1
-models:
-  - name: Qwen3.8 27B (local)
-    provider: openai
-    apiBase: http://127.0.0.1:8080/v1
-    apiKey: unused
-    model: qwen3.8-27b-q4_k_m
-    roles:
-      - chat
-    capabilities:
-      - tool_use
-    requestOptions:
-      extraBodyProperties:
-        reasoning_effort: low      # xhigh, medium or low; or enable_thinking: false to skip the reasoning
-```
-
-Run it, read-only first:
+Chatbox sends the whole transcript with every message. The Moirai client does not: it sends only the new message and lets
+the gateway keep the conversation, so you get history search, wake-ups from timers, and conversations you can list and
+resume. It needs only Python 3 (nothing to install) and can run on another machine than the gateway. Run it from the
+`moirai` directory of the repository:
 
 ```bash
-cn --config ~/.continue/config.yaml --readonly -p \
-  "Read README.md and report its first heading. Do not modify files."
+cd moirai
+python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m      # a new conversation
+python3 -m moirai.chat --list                                                      # the newest conversations
+python3 -m moirai.chat --last                                                      # go on with the newest
 ```
 
-or interactively with `cn --config ~/.continue/config.yaml`. Continue starts with minimal permissions and asks before
-it runs a tool.
+`--url` defaults to `$MOIRAI_URL` (use the port your gateway really has; the dashboard proposes a free one), and
+`--token-env VAR` names the variable that holds a bearer token if the gateway wants one. Type a message and press
+Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
+`--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
+`/file`, `/paste`, `/tools`, `/quit` and more. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
+saved to resume later; `--keep` leaves it open.
 
-How it works: Continue sends its tools with each request, Moirai returns the model's calls as OpenAI `tool_calls`,
-Continue runs them (reading files, running commands) and sends the results back, and Moirai gives them to the model.
-Moirai never runs Continue's tools itself. Tool calling is available for Qwen3.8, Qwen3.5, Granite-4.0-H-Small and
-RWKV-7; with another model Moirai answers HTTP 400 ("client-owned tools are not supported").
+**As a coding agent (Qwen models).** Give the model tools that run on *your* machine, in a project directory, and not
+on the gateway (the gateway may be another computer, or another user's):
+
+```bash
+python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m --workspace ~/my-project
+```
+
+The model can then read files, search them, edit them and run commands, such as your tests, in that directory. It reads
+by itself; **before an edit it shows you the change, and before a command it shows the command, and asks**: `y` (this
+once), `n`, or `a` (always for that tool in this session). For a command there is also `s`, which approves it and has the
+gateway stop the model while the command runs, to free its memory for a long build or test run; the next message starts
+it again. Files outside the project directory are out of reach (a command is a shell command with your rights, which is
+why it is approved by you). Useful options:
+
+- `--read-only`: no edits and no commands.
+- `--yes`: approve everything without asking (only for a directory you can afford to lose changes in).
+- `--suspend auto|ask|never`: what to do when the model itself asks to be stopped while a long command runs (the default,
+  `auto`, only when the Mac's memory is short).
+
+For example, try: `Run the tests, find why they fail and fix it.`
 
 Tips:
 
-- Keep the model ID the same for a whole session. A request for a different model unloads the current one.
-- `reasoning_effort: low` keeps the model's thinking short, which matters in an agent loop. `xhigh` is the model's default.
+- Keep the model the same for a conversation; `/model` switches it and the gateway replays the conversation into the
+  new model.
 - Context is limited by the engine build: 64K tokens for the default Qwen build (a 262K build exists), 16K for
-  RWKV-7. A prompt that does not fit is refused with HTTP 400 `context_length_exceeded`; Continue's context
-  settings (`defaultCompletionOptions.contextLength`) should stay at or below it.
-- While Continue works, no other client can use the model: one generation runs at a time, a few requests may wait in
-  line, and further ones get HTTP 429 or 503 with `Retry-After`.
+  RWKV-7. A prompt that does not fit is refused with HTTP 400 `context_length_exceeded`.
+- While the client works, no other client can use the model: one conversation is open in the gateway at a time (the
+  gateway refuses a second one with HTTP 409 until the first is released), one generation runs at a time, and the
+  client waits and retries when the gateway is busy (HTTP 429 or 503).
+
+More: [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway) (every option, the tools, suspend and
+resume).
 
 ## 6. If something is wrong
 
@@ -205,12 +189,12 @@ Tips:
 | `port 8080 on 127.0.0.1 is in use` | Something else listens there; use another port (the dashboard proposes a free one). |
 | Chatbox lists no models | Add the model ID by hand; the gateway answers `/v1/models` with what is in `moirai.json`. |
 | First reply takes very long | The engine is loading the weights; wait, and check the gateway's terminal for engine messages. |
-| HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `client_tools: true` for Continue. |
+| HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `client_tools: true` (a Qwen model for `--workspace`). |
 | HTTP 400 `context_length_exceeded` | The prompt is larger than the engine build allows; start a new chat or use a larger build. |
 | HTTP 429 / 503 | Another request is generating; retry in a moment. |
 | `moirai: model ... contains a missing or non-executable command` | The configuration names an engine file that is not there. Run `~/.moirai/bin/moirai --list-models` to see which files of each model are missing, or generate the configuration again with `--discover`. |
 
 More: [moirai/README.md](moirai/README.md) (every option, MCP tools, sessions), its
-[Continue CLI](moirai/README.md#continue-cli-tool-compatibility) and [Qwen tool calls](moirai/README.md#qwen-tool-calls)
-sections, and [ananke/docs/DASHBOARD.md](ananke/docs/DASHBOARD.md) for the dashboard that installs models and manages
-sandboxes.
+[chat client](moirai/README.md#chat-client-for-a-running-gateway) and [Qwen tool calls](moirai/README.md#qwen-tool-calls)
+sections, [Continue CLI](moirai/README.md#continue-cli-tool-compatibility) if you prefer that agent, and
+[ananke/docs/DASHBOARD.md](ananke/docs/DASHBOARD.md) for the dashboard that installs models and manages sandboxes.
