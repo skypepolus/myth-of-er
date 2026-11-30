@@ -112,6 +112,13 @@ python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m   
 python3 -m moirai.chat --last                                                      # go on with the newest
 ```
 
+To let a Qwen model work on a project, give it tools that run on your machine (reading is automatic; edits and commands
+ask you first):
+
+```bash
+python3 -m moirai.chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m --workspace ~/my-project
+```
+
 More in [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
 
 ## 4. Chatbox
