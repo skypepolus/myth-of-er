@@ -150,7 +150,7 @@ Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leav
 `/file`, `/paste`, `/tools`, `/quit` and more. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
 saved to resume later; `--keep` leaves it open.
 
-**As a coding agent (Qwen models).** Give the model tools that run on *your* machine, in a project directory, and not
+**As a coding agent (Qwen models; Granite-H and RWKV-7 take the tools too, with less reliable calls).** Give the model tools that run on *your* machine, in a project directory, and not
 on the gateway (the gateway may be another computer, or another user's):
 
 ```bash
