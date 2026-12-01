@@ -35,7 +35,7 @@ Priority now is general usability for end users (see "Deferred").
    every test passed, budget set so that it compacted at about 18K and 36K estimated tokens) took 35 s and 37 s per
    compaction, with no fall back to the runs; the chunked path took 513 s for a 50K-token prefix. Open: the quality of
    the 250-word summary for a long coding session has only this one run behind it (a larger limit is a setting away,
-   at about 55 s per 1000 tokens); a compaction after an idle suspend or a restart still reads the prefix in runs;
+   at about 55 s per 1000 tokens); a compaction after an idle suspend or a restart may read the prefix in runs (a resumed session is cheap now, see item 6 (f));
    progress during a compaction (done: phases and pieces, live: 34 s to the new session with it on, as without it) (item 7); a friendlier refusal at the limit, for a conversation whose compaction is impossible; and the client should
    not time out. The history search index now covers tool messages
    too. Also found: temporary KV files of killed engines stay in `/tmp` for ever (eleven from earlier days, 17 GiB on
@@ -54,29 +54,26 @@ Priority now is general usability for end users (see "Deferred").
    failed edits that it corrected. A stateless request that has to start a new engine session still sends only its last
    message in the Python gateway and the whole history in the C gateway.
 
-6. **Resuming a Qwen3.8 conversation costs a full prefill.** A live session (Qwen3.8-27B Q4_K_M, 64K build) measured
-   the first token after a suspend at 9 s for a 2K-token conversation, 47 s for 12K and 184 s for 34K (20 suspends in a
-   44-minute, 164-round session; the cost per token rises with length, from 3.8 to 5.5 ms). The engine's own log shows
-   why in part: prefill runs at about 437 tok/s on prompts of 5K tokens and falls to about 390 tok/s at 23K and 280 tok/s
-   at 50K, because attention grows with the context. But a resume took about twice the engine's prefill time for the same
-   history (23K tokens: 60 s of prefill, 116 s to the first token), and what the rest is (stopping the engine, starting it,
-   paging in the weights?) is not yet explained. Near 64K a resume would take 6 to 8 minutes. A normal round's first
-   token takes about 4 s. The KV cache is a temporary file mapping that dies with the engine, and the recurrent state lives in process
-   memory. **Keep the KV cache and a state checkpoint in the session directory**, as the Granite-H engine already does
-   (`map_persistent_kv_cache`, `MOIRAE_STATE_CHECKPOINT`, `mamba_checkpoint.h`: it resumes "from a saved state covering N
-   tokens" with no replay): the 48 Gated DeltaNet layers' state is only about 150 MiB, so a suspend would write that and
-   sync the cache file, and a resume would map the file and load the state, whatever the conversation's length. That also
-   makes idle suspend cheap and lets a crashed engine continue from its last checkpoint. It is engine work in
-   `qwen3_5_engine.c` (save and load the DeltaNet and convolution state, and the picture and video position state), with
-   an oracle check that the logits after a resume equal a full prefill's. A persistent cache can take up to 4 GiB of disk
-   per session at 64K, so it needs a **cleanup policy: under a limit on the total disk the kept caches may use, remove the
-   least recently used cache (and its state checkpoint) first, not the session**. The cache is only a backup that saves
-   a prefill: without it the engine replays the session's token history, as it does today (the Granite-H engine already
-   falls back to replay when the cache file is missing or does not match), so losing it costs time and nothing else. The
-   session itself (its history and metadata) stays until it is archived, which is a separate, later step that can also go
-   least recently used first (the dashboard's export is a start). The engine's session garbage collection would apply the
-   cache limit. See
-   [moirae/ARCHITECTURE.md](moirae/ARCHITECTURE.md) for the session files.
+6. **Qwen3.8 checkpoints: what is left.** Done: a Qwen3.5/3.8 backend keeps its KV cache in `<session>/attention.kv` and its
+   recurrent state in `<session>/mamba.state` (every 8,192 tokens and when it stops), and a restarted backend resumes
+   from them; the least recently used caches go first when they take more than 32 GiB (`MOIRAE_KV_CACHE_LIMIT_BYTES`),
+   never the session. Before: the first token after a suspend took 9 s for a 2K-token conversation, 47 s for 12K and 184 s
+   for 34K (20 suspends in a 164-round session; prefill ran at about 437 tok/s at 5K tokens and 280 tok/s at 50K, and a
+   resume took about twice the engine's prefill time, which was never explained). After: 3 to 7 s for the first token after
+   each of 15 suspends in a 123-round session, flat from 2.5K to 16K estimated tokens, and 2.2 s against 65 s for a
+   22,068-token conversation measured on the engine; the history after killed and restarted backends equals that of one
+   backend (`make test_qwen3_5_checkpoint`). Left: (a) conversations with pictures or videos are not checkpointed (the
+   rotary-position cursor needs the pictures); (b) the KV file survives only as far as the disk does: the check ran
+   with the pages in the page cache, and nothing here dropped the cache (`purge` needs root) to prove that the rows read
+   back from the disk are the ones written; (c) the Granite-H engine keeps `attention.kv` too and is not under the disk
+   limit (`moirae_trim_kv_caches` is generic: call it there), and its checkpoint code is a copy of Qwen's: unify; (d) the
+   limit is an environment variable (`MOIRAE_KV_CACHE_LIMIT_BYTES`), not yet a dashboard setting, and no archive step
+   exists for the least recently used *sessions* (the dashboard's export is a start); (e) the checkpoint is written after
+   a reply and holds the next prompt for its 0.05 to 0.2 s (more for a bigger gap since the last one), while the gateway's
+   send retries for 10 s: fine here, but a slow disk could exceed it; (f) after the first checkpoint a resume is cheap, so
+   a compaction after an idle suspend (item 3) may now use the live-session summary: check that the coordinator takes that
+   path for a resumed session.
+
 7. **No progress is shown while a long prompt is prefilled.** A resume or a big first prompt can take minutes with nothing
    on screen. `context.meta` (the shared session metadata) has no progress field: the engine keeps `processed_history_end`
    in a local variable and advances it in chunks of `Q35_MAX_TOKENS` (2,048 tokens), synchronizing after each. Add an
