@@ -70,7 +70,18 @@ gateway: check
 
 # Builds, then copies. The engines are installed with everything else built in moirae/build (moirae's own install), so
 # an engine built earlier by hand is installed too.
+# A warning, not a stop: installing replaces the programs that a running gateway starts its engines from, so one
+# conversation could mix old and new files. Stop the gateway first (the dashboard's `stop`), then start it again.
+.PHONY: warn-running-gateway
+warn-running-gateway:
+	@pids=`pgrep -f '[m]oirai .*--config|-m [m]oirai ' 2>/dev/null | tr '\n' ' '`; \
+	if test -n "$$pids"; then \
+		echo "warning: a gateway is running (pid $$pids). Installing replaces the programs it starts engines from;"; \
+		echo "         stop it first (python3 ananke/tools/ananke_dash.py stop NAME) and start it again afterwards."; \
+	fi
+
 install: all
+	@$(MAKE) --no-print-directory warn-running-gateway
 	@case "$(SUITE_HOME)" in /*) ;; *) echo "MYTH_OF_ER_HOME $(SUITE_HOME) is not an absolute path"; exit 1;; esac
 	@case "$(MOIRAE_PREFIX)" in /*) ;; *) echo "MOIRAE_PATH $(MOIRAE_PREFIX) is not an absolute path"; exit 1;; esac
 	@test `printf %s "$(MOIRAE_PREFIX)/session/0123456789ABCDEF/backend.sock" | wc -c` -le 103 || { echo "$(MOIRAE_PREFIX) is too long: an engine's socket path may hold 103 bytes; use a shorter MYTH_OF_ER_HOME or MOIRAE_PATH"; exit 1; }

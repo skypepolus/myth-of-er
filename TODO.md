@@ -131,8 +131,10 @@ Priority now is general usability for end users (see "Deferred").
     (the C gateway switches without them); the TinyRoBERTa evidence verifier (C reads its `evidence_*` keys and never runs
     it); `moirai.maintenance` (inspect, stop, fork, `gc list/delete`; C has only `--gc-sessions`); the history command line
     (FTS5) and `history_mcp`; `mcp_cli`; `moirai.terminal`; process diagnostics. A small display gap: the C gateway's `--list-models` shows three of Qwen3.8's six features
-    (`compaction`, `reasoning_control` and `vision` are missing from the table; its `/v1/models` reports all six). The Python gateway cannot be retired until
-    each is settled (see "Every feature is written twice").
+    (`compaction`, `reasoning_control` and `vision` are missing from the table; its `/v1/models` reports all six). **Decided:** the Python gateway stays in the repository,
+    as the reference and the test oracle and for what has no C version yet; an install copies the C gateway (never the Python
+    one), and a Python tool only where no C version exists (today the proxy, `moirai-chat`, `maintenance`). Each item above is
+    then ported when it is wanted, not as a condition of anything (see "Every feature is written twice").
 
 ## Later
 
