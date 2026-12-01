@@ -123,8 +123,9 @@ Priority now is general usability for end users (see "Deferred").
   compaction, which sits beside the KV cache. A tool call and its result are kept or dropped together, and the proxy logs
   what it removed. Order of work: write the native protocol document (done: `moirai/NATIVE_PROTOCOL.md`, with its open questions in section 13); add the native endpoint beside the OpenAI one in
   both gateways with parity tests (done for the Python gateway: `moirai/native.py`, `tests/test_native.py`, opt-in `--socket`;
-  the C gateway and the shared recorded exchanges are left); build the proxy in Python on top of it and run the OpenAI tests against it; move
-  `moirai-chat` to the native protocol; remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
+  the C gateway and the shared recorded exchanges are left); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
+  left: the stateless-to-managed mapping and the transcript filter, and a launcher in `make install`); move
+  `moirai-chat` and the dashboard to the native protocol; remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
   by default; then port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
   `AF_UNIX`, `SOCK_STREAM` socket between the gateway and its clients (the proxy, `moirai-chat`, the dashboard), not
   TCP and HTTP(S): framed messages in place of HTTP requests and server-sent events, a socket path with file permissions
