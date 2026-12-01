@@ -5,15 +5,19 @@ Priority now is general usability for end users (see "Deferred").
 
 ## Not yet verified
 
-1. **Idle suspend on the real model.** `pressure_suspend.client_tool_idle_seconds` (a conversation that waits for the
-   client's tool results has its engine stopped under memory pressure) has run only against the fake engine. The
-   model-decided suspend (`memory_status` and `run_command` with `suspend`) ran live on Qwen3.8-27B, but with a short
-   conversation. See [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
-2. **Resume time on a long conversation.** A suspended conversation resumes through Moirae's safe shutdown: the engine
-   restarts and prefills the saved token history again. The cost for a long coding session has not been measured.
+1. **Idle suspend under real memory pressure.** `pressure_suspend.client_tool_idle_seconds` (a conversation that waits for
+   the client's tool results has its engine stopped under memory pressure) has run live on Qwen3.8-27B: 20 suspends and
+   resumes in one 164-round coding session, which finished its task (resume times in item 6). But the pressure was forced
+   (`MOIRAI_LIFECYCLE_FORCE_PRESSURE`, with a 6 s idle time): a 128 GB Mac was never under real memory pressure while it
+   ran, so the gateway's reading of memory pressure (`under_pressure` in `moirai/moirai/pressure.py`) has not been seen to
+   trigger a suspend on a Mac that is short of memory. The model-decided suspend (`memory_status` and `run_command` with `suspend`)
+   also ran live. See [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
+2. **Idle suspend on Granite-H and RWKV-7.** The dashboard switches it on for Qwen models only, and I know of no live run of
+   it with another model: it has run against the fake engine alone (their replay after a suspend works, and Granite-H
+   did resume with replay live, but not through an idle suspend).
 3. **Long managed coding sessions.** `moirai/tests/live_coding_session.py` runs one by hand (a project of 100 small
    modules, each with a bug, fixed through the client's tools in one conversation). Without compaction, which is how the
-   dashboard configures a Qwen model today, the 64K build refused the next prompt at round 195 (about 48 modules fixed)
+   dashboard configured a Qwen model until it got one by default (below), the 64K build refused the next prompt at round 195 (about 48 modules fixed)
    with the raw engine message "Prompt exceeds available session history or context capacity" (an error event in the
    stream, not a `context_length_exceeded` the client could act on), and every later request fails the same way, so the
    conversation cannot go on. With compaction configured (`context_tokens` 56,000, `reserve_tokens` 6,000, the C gateway),
