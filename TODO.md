@@ -121,16 +121,14 @@ Priority now is general usability for end users (see "Deferred").
   dropped, always dropped, so the text the model sees only grows at the end and the KV cache stays valid); clip stale
   bulk (old tool results to a stub, old pictures, echoed reasoning); and leave long-range summaries to the gateway's
   compaction, which sits beside the KV cache. A tool call and its result are kept or dropped together, and the proxy logs
-  what it removed. Order of work: write the native protocol document; add the native endpoint beside the OpenAI one in
+  what it removed. Order of work: write the native protocol document (done: `moirai/NATIVE_PROTOCOL.md`, with its open questions in section 13); add the native endpoint beside the OpenAI one in
   both gateways with parity tests; build the proxy in Python on top of it and run the OpenAI tests against it; move
   `moirai-chat` to the native protocol; remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
   by default; then port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
   `AF_UNIX`, `SOCK_STREAM` socket between the gateway and its clients (the proxy, `moirai-chat`, the dashboard), not
   TCP and HTTP(S): framed messages in place of HTTP requests and server-sent events, a socket path with file permissions
   in place of a port, a bearer token, CORS and origin checks, and the proxy is the only place that listens on the
-  network, with TLS if it is wanted. Open for the protocol document: the framing (length-prefixed JSON, or the
-  engine protocol's own control bytes), how a stream and a cancel travel on one connection, and how the dashboard's
-  event stream and approvals are carried. Costs: every OpenAI client depends on
+  network, with TLS if it is wanted. The document settles the framing (length-prefixed JSON), one exchange per connection (a close detaches; cancel is reserved until the engine can interrupt) and the event and approval streams. Costs: every OpenAI client depends on
   the proxy, a second hop for every token with streaming and cancellation to carry across it, and most parity tests
   would change. Until then, do not add OpenAI-specific behaviour to the gateway.
 
