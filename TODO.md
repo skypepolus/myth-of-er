@@ -104,6 +104,11 @@ Priority now is general usability for end users (see "Deferred").
    a build moved to a smaller Mac refuses to start at its memory check; and the volume that holds `$MOIRAE_TMP` needs up
    to 16 GiB of free space for the sparse KV file. The README and QUICKSTART memory figures would change.
 
+9. **`temperature` (and the other sampling options) are silently ignored.** Both gateways decode greedily whatever a request
+   sends, so five runs of the same prompt gave five identical answers (found with `moirai/tests/live_reflection_probe.py`).
+   Either implement them (the engines have a sampler, `moirae/shared/moirae_sampler.c`) or refuse or document what is
+   ignored, so that a client's `temperature: 0.7` is not taken for granted.
+
 ## Later
 
 - **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
