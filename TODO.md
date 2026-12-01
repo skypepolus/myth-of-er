@@ -16,9 +16,17 @@ Priority now is general usability for end users (see "Deferred").
    dashboard configures a Qwen model today, the 64K build refused the next prompt at round 195 (about 48 modules fixed)
    with the raw engine message "Prompt exceeds available session history or context capacity" (an error event in the
    stream, not a `context_length_exceeded` the client could act on), and every later request fails the same way, so the
-   conversation cannot go on. Compaction with `tool_calls` and `tool` messages in the record was being run when this was
-   written; the history search index now covers tool messages too. A friendlier refusal, and compaction on by default for
-   Qwen, are open.
+   conversation cannot go on. With compaction configured (`context_tokens` 56,000, `reserve_tokens` 6,000, the C gateway),
+   the same session fixed all 100 modules (every test passed) in 302 rounds and 44 minutes, through **two compactions
+   with `tool_calls` and `tool` messages in the record**. But each compaction **stalled the conversation for about 8.5
+   minutes** (513 s and 502 s) with nothing on screen: the gateway summarizes the older prefix in a dozen sequential
+   requests of about 4,800 tokens each (an 11 s prefill plus the generated summary) in temporary sessions, then seeds a
+   new session with the summary and the recent messages (3,444 tokens). A longer history would make it longer than the
+   client's 900 s read timeout. Open: compaction on by default for Qwen; fewer, larger summary requests (or a summary kept
+   up to date as the conversation grows, so no single compaction is this big); progress during a compaction (item 7); a
+   friendlier refusal at the limit; and the client should not time out. The history search index now covers tool messages
+   too. Also found: temporary KV files of killed engines stay in `/tmp` for ever (eleven from earlier days, 17 GiB on
+   disk); the gateway could remove the ones whose engine is not running when it starts.
 
 ## Gaps for end users
 
@@ -32,9 +40,12 @@ Priority now is general usability for end users (see "Deferred").
 
 6. **Resuming a Qwen3.8 conversation costs a full prefill.** A live session (Qwen3.8-27B Q4_K_M, 64K build) measured
    the first token after a suspend at 9 s for a 2K-token conversation, 47 s for 12K and 184 s for 34K (20 suspends in a
-   44-minute, 164-round session; the cost per token rises with length, from 3.8 to 5.5 ms, so about 185 tok/s on average,
-   well below the engine's documented 470 to 600 tok/s prefill, which is unexplained); near 64K it would be 6 to 8
-   minutes. A normal round's first token takes about 4 s. The KV cache is a temporary file mapping that dies with the engine, and the recurrent state lives in process
+   44-minute, 164-round session; the cost per token rises with length, from 3.8 to 5.5 ms). The engine's own log shows
+   why in part: prefill runs at about 437 tok/s on prompts of 5K tokens and falls to about 390 tok/s at 23K and 280 tok/s
+   at 50K, because attention grows with the context. But a resume took about twice the engine's prefill time for the same
+   history (23K tokens: 60 s of prefill, 116 s to the first token), and what the rest is (stopping the engine, starting it,
+   paging in the weights?) is not yet explained. Near 64K a resume would take 6 to 8 minutes. A normal round's first
+   token takes about 4 s. The KV cache is a temporary file mapping that dies with the engine, and the recurrent state lives in process
    memory. **Keep the KV cache and a state checkpoint in the session directory**, as the Granite-H engine already does
    (`map_persistent_kv_cache`, `MOIRAE_STATE_CHECKPOINT`, `mamba_checkpoint.h`: it resumes "from a saved state covering N
    tokens" with no replay): the 48 Gated DeltaNet layers' state is only about 150 MiB, so a suspend would write that and
@@ -57,7 +68,8 @@ Priority now is general usability for end users (see "Deferred").
    may use) and store it after each chunk; the start and end offsets already give the total. The gateway reads it about
    twice a second while a request waits for its first output (it already reads `context.meta` at fixed offsets) and
    publishes a `prefill` event on `/v1/moirai/events` (and an SSE chunk for a streaming client); `moirai-chat` and the
-   dashboard show "12,288 of 31,000 tokens, about 40 s left". The overhead is nothing measurable: one relaxed atomic store
+   dashboard show "12,288 of 31,000 tokens, about 40 s left". The same is needed for a compaction (item 3): "summarizing 7
+   of 12 parts". The overhead is nothing measurable: one relaxed atomic store
    per chunk (no syscall, no `msync`) and a small read twice a second. Limits: the bar moves once per chunk (every 4 to 11
    s at the measured speeds; finer steps would mean smaller chunks and less throughput, so smooth with an estimate); it
    does not cover the model load and weight page-in before the prefill (add a phase); the time per token rises with
