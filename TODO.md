@@ -32,10 +32,13 @@ Priority now is general usability for end users (see "Deferred").
    compaction, with no fall back to the runs; the chunked path took 513 s for a 50K-token prefix. Open: the quality of
    the 250-word summary for a long coding session has only this one run behind it (a larger limit is a setting away,
    at about 55 s per 1000 tokens); a compaction after an idle suspend or a restart still reads the prefix in runs;
-   progress during a compaction (item 7); a friendlier refusal at the limit, for a conversation whose compaction is impossible; and the client should
+   progress during a compaction (done: phases and pieces, live: 34 s to the new session with it on, as without it) (item 7); a friendlier refusal at the limit, for a conversation whose compaction is impossible; and the client should
    not time out. The history search index now covers tool messages
    too. Also found: temporary KV files of killed engines stay in `/tmp` for ever (eleven from earlier days, 17 GiB on
    disk); the gateway could remove the ones whose engine is not running when it starts.
+   Also seen once in a live run: the model named a tool that does not exist in its first call, the gateway answered "invalid
+   client tool request: unsupported tool name" and the client's turn ended with an error (the next run was fine). The
+   model could be told which names are valid and asked to try again, as a failed call already is.
 
 ## Gaps for end users
 
@@ -77,8 +80,9 @@ Priority now is general usability for end users (see "Deferred").
    may use) and store it after each chunk; the start and end offsets already give the total. The gateway reads it about
    twice a second while a request waits for its first output (it already reads `context.meta` at fixed offsets) and
    publishes a `prefill` event on `/v1/moirai/events` (and an SSE chunk for a streaming client); `moirai-chat` and the
-   dashboard show "12,288 of 31,000 tokens, about 40 s left". The same is needed for a compaction (item 3): "summarizing 7
-   of 12 parts". The overhead is nothing measurable: one relaxed atomic store
+   dashboard show "12,288 of 31,000 tokens, about 40 s left". A compaction already reports its progress (phases, the run
+   being summarized, the pieces of the summary written; `compaction_progress` events and SSE comments); what is left is
+   the prefill of the new session, which it reports as "the new session reads the summary" without a count. The overhead is nothing measurable: one relaxed atomic store
    per chunk (no syscall, no `msync`) and a small read twice a second. Limits: the bar moves once per chunk (every 4 to 11
    s at the measured speeds; finer steps would mean smaller chunks and less throughput, so smooth with an estimate); it
    does not cover the model load and weight page-in before the prefill (add a phase); the time per token rises with
