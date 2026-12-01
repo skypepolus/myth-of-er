@@ -22,9 +22,17 @@ Priority now is general usability for end users (see "Deferred").
    minutes** (513 s and 502 s) with nothing on screen: the gateway summarizes the older prefix in a dozen sequential
    requests of about 4,800 tokens each (an 11 s prefill plus the generated summary) in temporary sessions, then seeds a
    new session with the summary and the recent messages (3,444 tokens). A longer history would make it longer than the
-   client's 900 s read timeout. Open: compaction on by default for Qwen; fewer, larger summary requests (or a summary kept
-   up to date as the conversation grows, so no single compaction is this big); progress during a compaction (item 7); a
-   friendlier refusal at the limit; and the client should not time out. The history search index now covers tool messages
+   client's 900 s read timeout. **Done:** discovery gives a Qwen model compaction for managed conversations (no
+   `context_tokens`: the engine's limit is read from its session metadata, so it follows the build; `managed_only`), and
+   `summary_chunk_chars` (36,000 by default for Qwen, capped to the context) makes a compaction a few requests instead of
+   a dozen: the same 50K-token prefix should take about 4 requests, roughly 4 minutes instead of 8.5, because the prefill
+   (about 150 s at 350 tok/s) is the floor. A live run with a tight budget (16 modules, 4 compactions, every test passed)
+   checked the mechanism on the real engine; the large-prefix timing is still to be measured. Open: summarizing in the
+   live session instead (the model already holds the whole prefix in its KV cache, so a compaction would cost only the
+   summary's generation, about 20 s at 18 tok/s, plus the seeded session's small prefill; it needs the summary turn
+   appended to the live session and a fall back to the runs when the session is full); progress during a compaction
+   (item 7); a friendlier refusal at the limit, for a conversation whose compaction is impossible; and the client should
+   not time out. The history search index now covers tool messages
    too. Also found: temporary KV files of killed engines stay in `/tmp` for ever (eleven from earlier days, 17 GiB on
    disk); the gateway could remove the ones whose engine is not running when it starts.
 
@@ -85,8 +93,8 @@ Priority now is general usability for end users (see "Deferred").
    README; so Q4_K_M reaches 256K from about 48 GiB of RAM, and FP16 needs about 96 GiB). The engine's own start-up check
    only refuses when the total exceeds all of physical memory, which would still allow thrashing. Keep
    `QWEN35_27B_CONTEXT=65536` as an override, print the chosen limits in the build log, and test the function with fake
-   memory sizes. Points to settle: the compaction thresholds (`context_tokens`) should follow the engine's limit, and
-   compaction should be on by default, because a bigger limit only postpones the dead end in item 3; a resume near 256K
+   memory sizes. Points to settle: the compaction thresholds already follow the engine's limit and compaction is on by
+   default for Qwen (item 3), so a bigger limit no longer ends a conversation; a resume near 256K
    would be very slow until the persistent cache in item 6 exists (a 204,605-token prefill took 35 minutes at 99 tok/s);
    a build moved to a smaller Mac refuses to start at its memory check; and the volume that holds `$MOIRAE_TMP` needs up
    to 16 GiB of free space for the sparse KV file. The README and QUICKSTART memory figures would change.
