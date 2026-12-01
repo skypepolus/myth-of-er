@@ -37,6 +37,21 @@ myth-of-er/
   moirai/      submodule
 ```
 
+## Supported machines
+
+- **Tested:** one Apple M5 Max with 128 GB of unified memory, macOS 27.0.1, Xcode command line tools. Everything in this
+  repository, including the live runs recorded in `TODO.md` and the benchmarks, comes from that machine.
+- **Not tested:** other Apple silicon (M1 to M4 and the Pro, Max and Ultra variants). The GPU code is built with Metal 4
+  (`-std=metal4.0`, with its tensor operations), so these Macs may work, but whether they support everything the kernels
+  use, and how fast they run, has not been checked. Memory is the other limit: a 27B model in Q4_K_M needs about 21 GiB to
+  run (`QUICKSTART.md`), and the Qwen3.8 build's context limit is fixed at build time (`TODO.md`, item 8), so a Mac with
+  much less than 128 GB may need a smaller limit or a smaller model.
+- **Not supported:** Intel Macs. The engines bind shared file mappings straight into GPU buffers
+  (`newBufferWithBytesNoCopy`), which relies on the unified memory of Apple silicon, and the Metal 4 kernels need an
+  Apple silicon GPU. The root `make` refuses to run on one (`hw.optional.arm64`). The gateways, the chat client and the
+  dashboard are plain C and Python and build there, but without an engine they have no model to serve. (A shell started
+  under Rosetta reports `uname -m` as `x86_64` on an Apple silicon Mac; the check does not use it.)
+
 ## Getting started
 
 Want to chat or code with a local model right away? See [QUICKSTART.md](QUICKSTART.md) for Chatbox and the Moirai client.
@@ -59,7 +74,8 @@ Already cloned without submodules:
 git submodule update --init --recursive
 ```
 
-Requirements: Apple silicon Mac, macOS with Xcode command line tools, Python 3. Model weights and AOT files are generated into `~/.moirae`; see the moirae README for engine-specific tests, dependencies and model setup. The root `make test` does not run the engine tests, which need weights.
+Requirements: Apple silicon Mac (see "Supported machines" above), macOS with Xcode command line tools, Python 3. Model weights and AOT files are generated into `~/.moirae`; see the moirae README for engine-specific tests, dependencies and model setup. The root `make test` does not run the engine tests, which need weights.
+
 
 Use one repository-root Python 3.12 environment for all three components:
 

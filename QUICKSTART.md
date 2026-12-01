@@ -4,7 +4,8 @@ This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat wi
 (`moirai-chat`, a terminal chat that can also work on a project of yours as a coding agent). Both talk to
 **moirai**, the OpenAI-compatible gateway of this repository, which drives a **moirae** engine on your Mac's GPU.
 
-You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or later). The steps are: build the
+You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or later); Intel Macs are not supported, and
+only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
 programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then connect a client (4, 5).
 For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB free while they are made) and about
 21 GiB of memory to run them.
