@@ -8,7 +8,7 @@ You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or
 only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
 programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then connect a client (4, 5).
 For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB free while they are made) and about
-21 GiB of memory to run them.
+21 GiB of memory to run them, plus 4 GiB of memory for every 64K tokens that a conversation grows to.
 
 ## 1. Build the programs
 
@@ -178,8 +178,8 @@ Tips:
 
 - Keep the model the same for a conversation; `/model` switches it and the gateway replays the conversation into the
   new model.
-- Context is limited by the engine build: 64K tokens for the default Qwen build (a 262K build exists), 16K for
-  RWKV-7. A prompt that does not fit is refused with HTTP 400 `context_length_exceeded`.
+- Context is limited by the engine build: for Qwen it is chosen when the engine is built, from the Mac's memory and the
+  precision (16K to 256K tokens; a 128 GB Mac gets 256K, see the moirae README), 16K for RWKV-7. A prompt that does not fit is refused with HTTP 400 `context_length_exceeded`.
 - While the client works, no other client can use the model: one conversation is open in the gateway at a time (the
   gateway refuses a second one with HTTP 409 until the first is released), one generation runs at a time, and the
   client waits and retries when the gateway is busy (HTTP 429 or 503).

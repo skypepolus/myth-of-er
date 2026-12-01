@@ -93,20 +93,18 @@ Priority now is general usability for end users (see "Deferred").
    context, so a constant-rate estimate runs fast; each engine has its own prefill loop, so Qwen3.8 first. Still useful
    once the persistent cache above exists, for a first big prompt or a replay.
 
-8. **Set the engine's context limit from the Mac's memory.** `QWEN35_27B_CONTEXT ?= 65536` in `moirae/Makefile` is a
-   build-time default, while the model's own limit is 262,144. The KV cache costs 64 KiB per token (only 16 of the 64
-   layers use attention): 4 GiB at 64K, 8 GiB at 128K, 16 GiB at 256K, and its pages cost nothing until written, so a
-   bigger limit is paid for only by conversations that get that long. Compute the default from `sysctl -n hw.memsize`: the
-   largest of 64K, 128K and 256K such that the weights plus the reserve (the KV cache plus about 0.9 GiB) fit in about 70
-   to 75% of physical memory, per precision (weights about 15.5 GiB for Q4_K_M, 29 GiB for Q8_0, 54 GiB for FP16, from the
-   README; so Q4_K_M reaches 256K from about 48 GiB of RAM, and FP16 needs about 96 GiB). The engine's own start-up check
-   only refuses when the total exceeds all of physical memory, which would still allow thrashing. Keep
-   `QWEN35_27B_CONTEXT=65536` as an override, print the chosen limits in the build log, and test the function with fake
-   memory sizes. Points to settle: the compaction thresholds already follow the engine's limit and compaction is on by
-   default for Qwen (item 3), so a bigger limit no longer ends a conversation; a resume near 256K
-   would be very slow until the persistent cache in item 6 exists (a 204,605-token prefill took 35 minutes at 99 tok/s);
-   a build moved to a smaller Mac refuses to start at its memory check; and the volume that holds `$MOIRAE_TMP` needs up
-   to 16 GiB of free space for the sparse KV file. The README and QUICKSTART memory figures would change.
+8. **The memory-based context limit: what is left.** Done: moirae's Makefile compiles a limit chosen per precision from the
+   Mac's memory (16K to 256K, `moirae/tools/qwen_context.py`) into the backend and into that precision's own session tools
+   and frontends, and both gateways find them there (an older install's shared tools still work). Checked live: a 256K
+   build answered a 91,335-token prompt (451 s, 203 tok/s); the 128 GB Mac gets 256K for both precisions. Left:
+   (a) compaction follows the engine's limit, as decided, so on a 256K build a conversation grows to about 250K tokens
+   before it is compacted, and until item 6 exists a resume at that size costs a full prefill (about 35 minutes at 200K);
+   (b) `make` does not rebuild the tools or the backend when only the limit changes (no dependency on the number);
+   (c) the installer's memory warning (`QWEN35_RUN_RESERVE`, 5 GiB at 64K) does not know the limit of the build and
+   understates what a 256K build reserves (16.75 GiB of KV cache and buffers), and a build moved to a smaller Mac refuses
+   to start at the engine's memory check; (d) the volume that holds `$MOIRAE_TMP` needs up to 16 GiB free for the sparse
+   KV file; (e) the limit assumes 75% of the memory for the model, a guess that has not been tried on any other Mac (see
+   "Supported machines" in the README).
 
 9. **`temperature` (and the other sampling options) are silently ignored.** Both gateways decode greedily whatever a request
    sends, so five runs of the same prompt gave five identical answers (found with `moirai/tests/live_reflection_probe.py`).
@@ -114,6 +112,23 @@ Priority now is general usability for end users (see "Deferred").
    ignored, so that a client's `temperature: 0.7` is not taken for granted.
 
 ## Later
+
+- **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (decided direction; nothing
+  built). The gateway would keep only its native protocol (a turn in a named conversation, a stream of typed events:
+  text, reasoning, tool call, progress, end, error, plus the session, events, approvals and settings endpoints it has),
+  and a proxy would own `/v1/chat/completions`, `/v1/models`, the OpenAI message, `tool_calls`, finish and error shapes,
+  and the mapping of a client's stateless requests to managed conversations (a fingerprint of the message prefix says
+  which conversation a request continues; the gateway gets only the new part). The proxy also filters the transcript a
+  client replays, in this order of preference: send only the new tail (lossless); drop old turns by a stable rule (once
+  dropped, always dropped, so the text the model sees only grows at the end and the KV cache stays valid); clip stale
+  bulk (old tool results to a stub, old pictures, echoed reasoning); and leave long-range summaries to the gateway's
+  compaction, which sits beside the KV cache. A tool call and its result are kept or dropped together, and the proxy logs
+  what it removed. Order of work: write the native protocol document; add the native endpoint beside the OpenAI one in
+  both gateways with parity tests; build the proxy in Python on top of it and run the OpenAI tests against it; move
+  `moirai-chat` to the native protocol; remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
+  by default; then port the proxy to C, so that the runtime stays free of Python. Costs: every OpenAI client depends on
+  the proxy, a second hop for every token with streaming and cancellation to carry across it, and most parity tests
+  would change. Until then, do not add OpenAI-specific behaviour to the gateway.
 
 - **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
   and options would stay.

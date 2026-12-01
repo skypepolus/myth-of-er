@@ -44,8 +44,9 @@ myth-of-er/
 - **Not tested:** other Apple silicon (M1 to M4 and the Pro, Max and Ultra variants). The GPU code is built with Metal 4
   (`-std=metal4.0`, with its tensor operations), so these Macs may work, but whether they support everything the kernels
   use, and how fast they run, has not been checked. Memory is the other limit: a 27B model in Q4_K_M needs about 21 GiB to
-  run (`QUICKSTART.md`), and the Qwen3.8 build's context limit is fixed at build time (`TODO.md`, item 8), so a Mac with
-  much less than 128 GB may need a smaller limit or a smaller model.
+  run (`QUICKSTART.md`). The build chooses the Qwen3.8 context limit from the Mac's memory (16K to 256K tokens, per
+  precision; the moirae README), a rule that has only been run on the machine above, so a Mac with much less than 128 GB
+  may need a smaller limit (`QWEN35_27B_CONTEXT=N`) or a smaller model.
 - **Not supported:** Intel Macs. The engines bind shared file mappings straight into GPU buffers
   (`newBufferWithBytesNoCopy`), which relies on the unified memory of Apple silicon, and the Metal 4 kernels need an
   Apple silicon GPU. The root `make` refuses to run on one (`hw.optional.arm64`). The gateways, the chat client and the
