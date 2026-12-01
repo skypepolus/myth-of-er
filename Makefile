@@ -1,7 +1,7 @@
 # Umbrella build, test and install for ananke, moirae and moirai (Apple silicon, macOS with Xcode).
 #
 #   make              build the engines (Qwen3.8 and Qwen3.5) and the gateway
-#   make install      copy them to ~/.moirae and ~/.moirai (see MOIRAE_PATH, MOIRAI_PATH below)
+#   make install      copy them to ~/.moirae and ~/.moirai (see MYTH_OF_ER_HOME, MOIRAE_PATH, MOIRAI_PATH below)
 #   make test         ananke and moirai tests (no model weights needed)
 #   make help         every target
 #
@@ -13,9 +13,13 @@
 PYTHON ?= python3
 
 # Where `make install` puts things: $MOIRAE_PATH / $MOIRAI_PATH when set (absolute; empty means the default), else
-# ~/.moirae and ~/.moirai. A sandbox: make install MOIRAE_PATH=/some/where/moirae MOIRAI_PATH=/some/where/moirai
-MOIRAE_PREFIX ?= $(if $(MOIRAE_PATH),$(MOIRAE_PATH),$(HOME)/.moirae)
-MOIRAI_PREFIX ?= $(if $(MOIRAI_PATH),$(MOIRAI_PATH),$(HOME)/.moirai)
+# .moirae and .moirai under $MYTH_OF_ER_HOME, which stands in for $HOME for the whole suite (the dashboard, the gateway and
+# the engines read it too), else under $HOME. A whole installation in one directory, for a rehearsal or a test, with no
+# second account: make install MYTH_OF_ER_HOME=/tmp/er (keep it short: a Unix socket path holds 103 bytes). A sandbox
+# of one tree: make install MOIRAE_PATH=/some/where/moirae MOIRAI_PATH=/some/where/moirai
+SUITE_HOME := $(if $(MYTH_OF_ER_HOME),$(MYTH_OF_ER_HOME),$(HOME))
+MOIRAE_PREFIX ?= $(if $(MOIRAE_PATH),$(MOIRAE_PATH),$(SUITE_HOME)/.moirae)
+MOIRAI_PREFIX ?= $(if $(MOIRAI_PATH),$(MOIRAI_PATH),$(SUITE_HOME)/.moirai)
 
 # moirae's targets to build. The Qwen engines build every precision; moirae_quantize makes Q4_K_M weights from FP16;
 # minilm is the embedder of history search (it needs its weights too, installed from the dashboard).
@@ -46,9 +50,9 @@ help:
 	@echo "make check         look for the tools the build needs"
 	@echo "make venv          create .venv with the Python packages the tests and MCP servers use"
 	@echo "make app           build the dashboard window, AnankeDashboard.app, into $(APPDIR)"
-	@echo "make install-app   the same, into ~/Applications"
+	@echo "make install-app   the same, into ~/Applications (or $$MYTH_OF_ER_HOME/Applications)"
 	@echo "make clean         remove build products (installed files stay)"
-	@echo "variables: MOIRAE_PATH MOIRAI_PATH ENGINES CC PYTHON APPDIR"
+	@echo "variables: MYTH_OF_ER_HOME MOIRAE_PATH MOIRAI_PATH ENGINES CC PYTHON APPDIR"
 
 check:
 	@sysctl -n hw.optional.arm64 2>/dev/null | grep -qv '^0$$' || { echo "this needs an Apple silicon Mac"; exit 1; }
@@ -67,7 +71,9 @@ gateway: check
 # Builds, then copies. The engines are installed with everything else built in moirae/build (moirae's own install), so
 # an engine built earlier by hand is installed too.
 install: all
+	@case "$(SUITE_HOME)" in /*) ;; *) echo "MYTH_OF_ER_HOME $(SUITE_HOME) is not an absolute path"; exit 1;; esac
 	@case "$(MOIRAE_PREFIX)" in /*) ;; *) echo "MOIRAE_PATH $(MOIRAE_PREFIX) is not an absolute path"; exit 1;; esac
+	@test `printf %s "$(MOIRAE_PREFIX)/session/0123456789ABCDEF/backend.sock" | wc -c` -le 103 || { echo "$(MOIRAE_PREFIX) is too long: an engine's socket path may hold 103 bytes; use a shorter MYTH_OF_ER_HOME or MOIRAE_PATH"; exit 1; }
 	@case "$(MOIRAI_PREFIX)" in /*) ;; *) echo "MOIRAI_PATH $(MOIRAI_PREFIX) is not an absolute path"; exit 1;; esac
 	$(MAKE) -C moirae install PREFIX="$(MOIRAE_PREFIX)"
 	$(MAKE) -C moirai install PREFIX="$(MOIRAI_PREFIX)"
@@ -105,8 +111,8 @@ app:
 	ananke/app/AnankeDashboard/bundle.sh "$(APPDIR)"
 
 install-app:
-	mkdir -p "$(HOME)/Applications"
-	$(MAKE) app APPDIR="$(HOME)/Applications"
+	mkdir -p "$(SUITE_HOME)/Applications"
+	$(MAKE) app APPDIR="$(SUITE_HOME)/Applications"
 
 clean:
 	$(MAKE) -C moirae clean

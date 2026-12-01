@@ -61,7 +61,7 @@ Want to chat or code with a local model right away? See [QUICKSTART.md](QUICKSTA
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
 make                 # build the Qwen3.8 / Qwen3.5 engines and the C gateway
-make install         # copy them to ~/.moirae and ~/.moirai (MOIRAE_PATH / MOIRAI_PATH choose another place)
+make install         # copy them to ~/.moirae and ~/.moirai (MYTH_OF_ER_HOME moves the whole suite; MOIRAE_PATH / MOIRAI_PATH one tree)
 make test            # ananke and moirai tests (no model weights needed; about ten minutes)
 make help            # every target: check, venv, app (the dashboard window), uninstall, clean
 ```

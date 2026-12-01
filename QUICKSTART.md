@@ -187,6 +187,36 @@ Tips:
 More: [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway) (every option, the tools, suspend and
 resume).
 
+## Rehearsing this guide in one directory
+
+To follow the steps above without touching your own `~/.moirae`, `~/.moirai` and `~/.ananke` (and without a second account
+or machine), set **`MYTH_OF_ER_HOME`** to a new, short, absolute directory. It stands in for your home directory for the
+suite's three trees: programs, models and engine sessions go to `$MYTH_OF_ER_HOME/.moirae`, conversations to
+`.moirai`, and the dashboard's own files (settings, logs, the gateway's configuration, archives) to `.ananke`. The build,
+`make install`, the dashboard (its **default** installation too), the installer, both gateways, the engines and
+`moirai-chat` all read it; `MOIRAE_PATH`, `MOIRAI_PATH` and `ANANKE_HOME` still win over it when you set them.
+
+```bash
+export MYTH_OF_ER_HOME=/tmp/er            # keep it short: a Unix socket path holds 103 bytes (make install checks)
+make install                               # into /tmp/er/.moirae and /tmp/er/.moirai
+python3 ananke/tools/ananke_dash.py install default all-MiniLM-L6-v2 --accept-license apache-2.0   # a small real download
+python3 ananke/tools/ananke_dash.py start default --port 8090                                     # a port your own gateway does not use
+/tmp/er/.moirai/bin/moirai-chat --url http://127.0.0.1:8090
+python3 ananke/tools/ananke_dash.py stop default
+rm -rf /tmp/er                             # and the rehearsal is gone; `unset MYTH_OF_ER_HOME` returns to your own tree
+```
+
+To rehearse the whole path with Qwen3.8 as well, install it the same way (the 16 GiB download again), or, to save the
+download, link the weights you already have into the new tree: `ln -s ~/.moirae/bin/qwen3.8-27b/q4_k_m/qwen3_5_weights_aot.bin
+$MYTH_OF_ER_HOME/.moirae/bin/qwen3.8-27b/q4_k_m/` (and the model's `tokenizer.json` under `models/qwen3.8-27b/`, and
+`qwen_vocab_aot.bin` and `qwen3_5_vision_aot.bin` under `bin/qwen3.8-27b/`). `make app` builds the window with the variable baked
+in if it is set while bundling (`make install-app` then goes to `$MYTH_OF_ER_HOME/Applications`).
+
+What it does not isolate: the programs outside the suite (Xcode, Python and its user packages, Git, your shell's
+`PATH`), the network, the ports (use another one than your own gateway has) and the machine's memory, and a `~/.moirae/...`
+spelled in a configuration of your own is moved with it only for the suite's three trees. So it rehearses the layout and the
+steps, not a Mac without the prerequisites (`make check` tells you which of those are missing).
+
 ## 6. If something is wrong
 
 | What you see | What to do |

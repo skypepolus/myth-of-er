@@ -118,15 +118,20 @@ Priority now is general usability for end users (see "Deferred").
     (ananke `feature/shared-from-moirae`, moirae `feature/use-ananke`, moirai `feature/openai-gateway`, all pushed) and on the
     root's `develop` (179 commits ahead of `main`), and nothing is tagged. Decide the branch layout, merge, and tag a first
     release so that the root's submodule pointers name released commits.
-11. **`QUICKSTART.md` has not been followed on a clean machine** (a Mac with no Moirae, Ananke, Python environment or models),
-    so its steps, the installer's prerequisites and the first-run messages are as written, not as rehearsed.
+11. **`QUICKSTART.md` has not been followed on a clean machine** (a Mac with no Xcode tools, Python or models). `MYTH_OF_ER_HOME`
+    (one directory for the whole suite, see the "Rehearsing" section of QUICKSTART.md) now lets the steps be followed on this
+    Mac and account without touching the real trees: `make install`, a real MiniLM download through the dashboard, a
+    dashboard-started gateway and `moirai-chat` ran that way (the Qwen weights linked, not downloaded: 16 GiB). Not rehearsed:
+    the Qwen3.8 download itself, the window (`make install-app`), the Chatbox steps, and a Mac without the prerequisites
+    (a variable cannot stand in for those; `make check` reports them).
 
 12. **What only the Python gateway has** (the list `moirai/ROADMAP.md`, Phase 17, keeps; decide for each whether the C gateway
     gets it, or it stays a Python tool or is dropped): the native socket and the OpenAI proxy (planned for C); `transfer` for
     Mamba and RWKV-7 conversations, and the replay-style and tool-event checks when a managed conversation switches model
     (the C gateway switches without them); the TinyRoBERTa evidence verifier (C reads its `evidence_*` keys and never runs
     it); `moirai.maintenance` (inspect, stop, fork, `gc list/delete`; C has only `--gc-sessions`); the history command line
-    (FTS5) and `history_mcp`; `mcp_cli`; `moirai.terminal`; process diagnostics. The Python gateway cannot be retired until
+    (FTS5) and `history_mcp`; `mcp_cli`; `moirai.terminal`; process diagnostics. A small display gap: the C gateway's `--list-models` shows three of Qwen3.8's six features
+    (`compaction`, `reasoning_control` and `vision` are missing from the table; its `/v1/models` reports all six). The Python gateway cannot be retired until
     each is settled (see "Every feature is written twice").
 
 ## Later
