@@ -36,8 +36,13 @@ Priority now is general usability for end users (see "Deferred").
    makes idle suspend cheap and lets a crashed engine continue from its last checkpoint. It is engine work in
    `qwen3_5_engine.c` (save and load the DeltaNet and convolution state, and the picture and video position state), with
    an oracle check that the logits after a resume equal a full prefill's. A persistent cache can take up to 4 GiB of disk
-   per session at 64K, so it needs a **cleanup policy: least recently used first, under a limit on the total disk the
-   kept caches may use** (the engine's session garbage collection would apply it). See
+   per session at 64K, so it needs a **cleanup policy: under a limit on the total disk the kept caches may use, remove the
+   least recently used cache (and its state checkpoint) first, not the session**. The cache is only a backup that saves
+   a prefill: without it the engine replays the session's token history, as it does today (the Granite-H engine already
+   falls back to replay when the cache file is missing or does not match), so losing it costs time and nothing else. The
+   session itself (its history and metadata) stays until it is archived, which is a separate, later step that can also go
+   least recently used first (the dashboard's export is a start). The engine's session garbage collection would apply the
+   cache limit. See
    [moirae/ARCHITECTURE.md](moirae/ARCHITECTURE.md) for the session files.
 7. **No progress is shown while a long prompt is prefilled.** A resume or a big first prompt can take minutes with nothing
    on screen. `context.meta` (the shared session metadata) has no progress field: the engine keeps `processed_history_end`
