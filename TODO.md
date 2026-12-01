@@ -24,6 +24,21 @@ Priority now is general usability for end users (see "Deferred").
    failed edits that it corrected. A stateless request that has to start a new engine session still sends only its last
    message in the Python gateway and the whole history in the C gateway.
 
+6. **Resuming a Qwen3.8 conversation costs a full prefill.** A live session (Qwen3.8-27B Q4_K_M, 64K build) measured
+   the first token after a suspend at 9 s for a 2K-token conversation and 47 s for 12K, about 3.8 s per 1,000 tokens
+   (slower than the engine's documented 470 to 600 tok/s prefill, which is unexplained); near 64K it would be about 4
+   minutes. The KV cache is a temporary file mapping that dies with the engine, and the recurrent state lives in process
+   memory. **Keep the KV cache and a state checkpoint in the session directory**, as the Granite-H engine already does
+   (`map_persistent_kv_cache`, `MOIRAE_STATE_CHECKPOINT`, `mamba_checkpoint.h`: it resumes "from a saved state covering N
+   tokens" with no replay): the 48 Gated DeltaNet layers' state is only about 150 MiB, so a suspend would write that and
+   sync the cache file, and a resume would map the file and load the state, whatever the conversation's length. That also
+   makes idle suspend cheap and lets a crashed engine continue from its last checkpoint. It is engine work in
+   `qwen3_5_engine.c` (save and load the DeltaNet and convolution state, and the picture and video position state), with
+   an oracle check that the logits after a resume equal a full prefill's. A persistent cache can take up to 4 GiB of disk
+   per session at 64K, so it needs a **cleanup policy: least recently used first, under a limit on the total disk the
+   kept caches may use** (the engine's session garbage collection would apply it). See
+   [moirae/ARCHITECTURE.md](moirae/ARCHITECTURE.md) for the session files.
+
 ## Later
 
 - **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
