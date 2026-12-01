@@ -25,9 +25,10 @@ Priority now is general usability for end users (see "Deferred").
    message in the Python gateway and the whole history in the C gateway.
 
 6. **Resuming a Qwen3.8 conversation costs a full prefill.** A live session (Qwen3.8-27B Q4_K_M, 64K build) measured
-   the first token after a suspend at 9 s for a 2K-token conversation and 47 s for 12K, about 3.8 s per 1,000 tokens
-   (slower than the engine's documented 470 to 600 tok/s prefill, which is unexplained); near 64K it would be about 4
-   minutes. The KV cache is a temporary file mapping that dies with the engine, and the recurrent state lives in process
+   the first token after a suspend at 9 s for a 2K-token conversation, 47 s for 12K and 184 s for 34K (20 suspends in a
+   44-minute, 164-round session; the cost per token rises with length, from 3.8 to 5.5 ms, so about 185 tok/s on average,
+   well below the engine's documented 470 to 600 tok/s prefill, which is unexplained); near 64K it would be 6 to 8
+   minutes. A normal round's first token takes about 4 s. The KV cache is a temporary file mapping that dies with the engine, and the recurrent state lives in process
    memory. **Keep the KV cache and a state checkpoint in the session directory**, as the Granite-H engine already does
    (`map_persistent_kv_cache`, `MOIRAE_STATE_CHECKPOINT`, `mamba_checkpoint.h`: it resumes "from a saved state covering N
    tokens" with no replay): the 48 Gated DeltaNet layers' state is only about 150 MiB, so a suspend would write that and
