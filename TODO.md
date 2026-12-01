@@ -11,8 +11,14 @@ Priority now is general usability for end users (see "Deferred").
    conversation. See [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
 2. **Resume time on a long conversation.** A suspended conversation resumes through Moirae's safe shutdown: the engine
    restarts and prefills the saved token history again. The cost for a long coding session has not been measured.
-3. **Long managed coding sessions.** Compaction and the context limit are untested with `tool_calls` and `tool` messages
-   in a managed conversation, and the history search index now covers tool messages too.
+3. **Long managed coding sessions.** `moirai/tests/live_coding_session.py` runs one by hand (a project of 100 small
+   modules, each with a bug, fixed through the client's tools in one conversation). Without compaction, which is how the
+   dashboard configures a Qwen model today, the 64K build refused the next prompt at round 195 (about 48 modules fixed)
+   with the raw engine message "Prompt exceeds available session history or context capacity" (an error event in the
+   stream, not a `context_length_exceeded` the client could act on), and every later request fails the same way, so the
+   conversation cannot go on. Compaction with `tool_calls` and `tool` messages in the record was being run when this was
+   written; the history search index now covers tool messages too. A friendlier refusal, and compaction on by default for
+   Qwen, are open.
 
 ## Gaps for end users
 
@@ -57,6 +63,21 @@ Priority now is general usability for end users (see "Deferred").
    does not cover the model load and weight page-in before the prefill (add a phase); the time per token rises with
    context, so a constant-rate estimate runs fast; each engine has its own prefill loop, so Qwen3.8 first. Still useful
    once the persistent cache above exists, for a first big prompt or a replay.
+
+8. **Set the engine's context limit from the Mac's memory.** `QWEN35_27B_CONTEXT ?= 65536` in `moirae/Makefile` is a
+   build-time default, while the model's own limit is 262,144. The KV cache costs 64 KiB per token (only 16 of the 64
+   layers use attention): 4 GiB at 64K, 8 GiB at 128K, 16 GiB at 256K, and its pages cost nothing until written, so a
+   bigger limit is paid for only by conversations that get that long. Compute the default from `sysctl -n hw.memsize`: the
+   largest of 64K, 128K and 256K such that the weights plus the reserve (the KV cache plus about 0.9 GiB) fit in about 70
+   to 75% of physical memory, per precision (weights about 15.5 GiB for Q4_K_M, 29 GiB for Q8_0, 54 GiB for FP16, from the
+   README; so Q4_K_M reaches 256K from about 48 GiB of RAM, and FP16 needs about 96 GiB). The engine's own start-up check
+   only refuses when the total exceeds all of physical memory, which would still allow thrashing. Keep
+   `QWEN35_27B_CONTEXT=65536` as an override, print the chosen limits in the build log, and test the function with fake
+   memory sizes. Points to settle: the compaction thresholds (`context_tokens`) should follow the engine's limit, and
+   compaction should be on by default, because a bigger limit only postpones the dead end in item 3; a resume near 256K
+   would be very slow until the persistent cache in item 6 exists (a 204,605-token prefill took 35 minutes at 99 tok/s);
+   a build moved to a smaller Mac refuses to start at its memory check; and the volume that holds `$MOIRAE_TMP` needs up
+   to 16 GiB of free space for the sparse KV file. The README and QUICKSTART memory figures would change.
 
 ## Later
 
