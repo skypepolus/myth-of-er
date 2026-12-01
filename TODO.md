@@ -67,8 +67,9 @@ Priority now is general usability for end users (see "Deferred").
    with the pages in the page cache, and nothing here dropped the cache (`purge` needs root) to prove that the rows read
    back from the disk are the ones written; (c) the Granite-H engine keeps `attention.kv` too and is not under the disk
    limit (`moirae_trim_kv_caches` is generic: call it there), and its checkpoint code is a copy of Qwen's: unify; (d) the
-   limit is an environment variable (`MOIRAE_KV_CACHE_LIMIT_BYTES`), not yet a dashboard setting, and no archive step
-   exists for the least recently used *sessions* (the dashboard's export is a start); (e) the checkpoint is written after
+   dashboard has a disk quota (`[disk] quota_gib`, `ananke_dash.py disk`: KV caches first, then whole conversations
+   archived to `~/.ananke/archive`, never deleted) that is applied when it starts a gateway or on `--collect`: nothing
+   enforces it while a gateway runs on its own, and it was not run against a live gateway with a full disk; (e) the checkpoint is written after
    a reply and holds the next prompt for its 0.05 to 0.2 s (more for a bigger gap since the last one), while the gateway's
    send retries for 10 s: fine here, but a slow disk could exceed it; (f) after the first checkpoint a resume is cheap, so
    a compaction after an idle suspend (item 3) may now use the live-session summary: check that the coordinator takes that
