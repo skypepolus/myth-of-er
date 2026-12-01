@@ -39,6 +39,19 @@ Priority now is general usability for end users (see "Deferred").
    per session at 64K, so it needs a **cleanup policy: least recently used first, under a limit on the total disk the
    kept caches may use** (the engine's session garbage collection would apply it). See
    [moirae/ARCHITECTURE.md](moirae/ARCHITECTURE.md) for the session files.
+7. **No progress is shown while a long prompt is prefilled.** A resume or a big first prompt can take minutes with nothing
+   on screen. `context.meta` (the shared session metadata) has no progress field: the engine keeps `processed_history_end`
+   in a local variable and advances it in chunks of `Q35_MAX_TOKENS` (2,048 tokens), synchronizing after each. Add an
+   atomic "tokens processed" counter to the metadata struct (as `history_epoch` was added: `struct_size` says what a reader
+   may use) and store it after each chunk; the start and end offsets already give the total. The gateway reads it about
+   twice a second while a request waits for its first output (it already reads `context.meta` at fixed offsets) and
+   publishes a `prefill` event on `/v1/moirai/events` (and an SSE chunk for a streaming client); `moirai-chat` and the
+   dashboard show "12,288 of 31,000 tokens, about 40 s left". The overhead is nothing measurable: one relaxed atomic store
+   per chunk (no syscall, no `msync`) and a small read twice a second. Limits: the bar moves once per chunk (every 4 to 11
+   s at the measured speeds; finer steps would mean smaller chunks and less throughput, so smooth with an estimate); it
+   does not cover the model load and weight page-in before the prefill (add a phase); the time per token rises with
+   context, so a constant-rate estimate runs fast; each engine has its own prefill loop, so Qwen3.8 first. Still useful
+   once the persistent cache above exists, for a first big prompt or a replay.
 
 ## Later
 
