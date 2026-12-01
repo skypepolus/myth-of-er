@@ -38,8 +38,8 @@ Priority now is general usability for end users (see "Deferred").
    at about 55 s per 1000 tokens); a compaction after an idle suspend or a restart may read the prefix in runs (a resumed session is cheap now, see item 6 (f));
    progress during a compaction (done: phases and pieces, live: 34 s to the new session with it on, as without it) (item 7); a friendlier refusal at the limit, for a conversation whose compaction is impossible; and the client should
    not time out. The history search index now covers tool messages
-   too. Also found: temporary KV files of killed engines stay in `/tmp` for ever (eleven from earlier days, 17 GiB on
-   disk); the gateway could remove the ones whose engine is not running when it starts.
+   too. Also found: temporary KV files of killed engines stay in `/tmp` for ever (eight are there now; they were eleven, 17 GiB on
+   disk, before some were cleaned by hand); the gateway could remove the ones whose engine is not running when it starts.
    Also seen once in a live run: the model named a tool that does not exist in its first call, the gateway answered "invalid
    client tool request: unsupported tool name" and the client's turn ended with an error (the next run was fine). The
    model could be told which names are valid and asked to try again, as a failed call already is.
@@ -102,12 +102,32 @@ Priority now is general usability for end users (see "Deferred").
    understates what a 256K build reserves (16.75 GiB of KV cache and buffers), and a build moved to a smaller Mac refuses
    to start at the engine's memory check; (d) the volume that holds `$MOIRAE_TMP` needs up to 16 GiB free for the sparse
    KV file; (e) the limit assumes 75% of the memory for the model, a guess that has not been tried on any other Mac (see
-   "Supported machines" in the README).
+   "Supported machines" in the README). This Mac's `~/.moirae/bin` still holds the 64K build (a backend started by hand binds a 4 GiB KV cache);
+   moirae's `make install` has not copied the per-precision 256K builds, so live runs here use 64K.
 
-9. **`temperature` (and the other sampling options) are silently ignored.** Both gateways decode greedily whatever a request
-   sends, so five runs of the same prompt gave five identical answers (found with `moirai/tests/live_reflection_probe.py`).
-   Either implement them (the engines have a sampler, `moirae/shared/moirae_sampler.c`) or refuse or document what is
-   ignored, so that a client's `temperature: 0.7` is not taken for granted.
+9. **`temperature` (and the other sampling options) are silently ignored.** Neither gateway passes a sampling option to an
+   engine, whatever a request sends. Each engine samples with settings compiled into it
+   (`MOIRAE_TEMPERATURE`, `MOIRAE_TOP_K`, `MOIRAE_TOP_P` at build time; a fresh seed at every backend start,
+   `moirae/shared/moirae_sampler.c`; no run-time option): Granite-4.0-H-Small decodes greedily (temperature 0, which is why five runs of the same
+   prompt gave five identical answers in `moirai/tests/live_reflection_probe.py`), but Qwen3.5/3.8 runs at temperature 1.0,
+   top-k 20, top-p 0.95 (its `generation_config.json`), Qwen2.5 at 0.7, DeepSeek-R1-distill at 0.6, so the same prompt gives
+   different answers there (seen live through both gateway and proxy). Either pass the options through (the engines have a sampler) or refuse
+   or document what is ignored, so that a client's `temperature: 0.7` is not taken for granted.
+
+10. **No release yet.** Every repository's `main` holds only its initial commit; the work is on feature branches
+    (ananke `feature/shared-from-moirae`, moirae `feature/use-ananke`, moirai `feature/openai-gateway`, all pushed) and on the
+    root's `develop` (179 commits ahead of `main`), and nothing is tagged. Decide the branch layout, merge, and tag a first
+    release so that the root's submodule pointers name released commits.
+11. **`QUICKSTART.md` has not been followed on a clean machine** (a Mac with no Moirae, Ananke, Python environment or models),
+    so its steps, the installer's prerequisites and the first-run messages are as written, not as rehearsed.
+
+12. **What only the Python gateway has** (the list `moirai/ROADMAP.md`, Phase 17, keeps; decide for each whether the C gateway
+    gets it, or it stays a Python tool or is dropped): the native socket and the OpenAI proxy (planned for C); `transfer` for
+    Mamba and RWKV-7 conversations, and the replay-style and tool-event checks when a managed conversation switches model
+    (the C gateway switches without them); the TinyRoBERTa evidence verifier (C reads its `evidence_*` keys and never runs
+    it); `moirai.maintenance` (inspect, stop, fork, `gc list/delete`; C has only `--gc-sessions`); the history command line
+    (FTS5) and `history_mcp`; `mcp_cli`; `moirai.terminal`; process diagnostics. The Python gateway cannot be retired until
+    each is settled (see "Every feature is written twice").
 
 ## Later
 
@@ -194,8 +214,9 @@ Places where speed or correctness rests on a decision made quickly; none is know
 
 These come from earlier notes and may be stale; check before starting any.
 
-- Q8_0 weights for Qwen3.8 and Qwen3.5 (none exist).
+- Q8_0 weights for Qwen3.8 and Qwen3.5 (the catalog lists them; no weights have been built, `--list-models` says `missing qwen3_5_weights_aot.bin`).
 - A live replay test of a Qwen3.5 conversation.
 - A full-size streamed install of the 54 GB Qwen3.8 checkpoint through the dashboard.
-- The optional flash-attention rewrite of the Qwen3.8 engine.
+- A flash-attention rewrite of the Qwen3.8 engine: the prefill attention is already a flash-style kernel on the matrix units
+  (`q35_attention_flash_<HD>`, moirae commit `f4bf2eb`); whether the decode attention needs the same has not been checked.
 - A possible inconsistency in how a `</think>` marker is validated when a conversation is replayed.
