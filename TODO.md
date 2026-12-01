@@ -126,7 +126,7 @@ Priority now is general usability for end users (see "Deferred").
     (a variable cannot stand in for those; `make check` reports them).
 
 12. **What only the Python gateway has** (the list `moirai/ROADMAP.md`, Phase 17, keeps; decide for each whether the C gateway
-    gets it, or it stays a Python tool or is dropped): the native socket and the OpenAI proxy (planned for C); `transfer` for
+    gets it, or it stays a Python tool or is dropped): the OpenAI proxy (planned for C); `transfer` for
     Mamba and RWKV-7 conversations, and the replay-style and tool-event checks when a managed conversation switches model
     (the C gateway switches without them); the TinyRoBERTa evidence verifier (C reads its `evidence_*` keys and never runs
     it); `moirai.maintenance` (inspect, stop, fork, `gc list/delete`; C has only `--gc-sessions`); the history command line
@@ -149,8 +149,7 @@ Priority now is general usability for end users (see "Deferred").
   bulk (old tool results to a stub, old pictures, echoed reasoning); and leave long-range summaries to the gateway's
   compaction, which sits beside the KV cache. A tool call and its result are kept or dropped together, and the proxy logs
   what it removed. Order of work: write the native protocol document (done: `moirai/NATIVE_PROTOCOL.md`, with its open questions in section 13); add the native endpoint beside the OpenAI one in
-  both gateways with parity tests (done for the Python gateway: `moirai/native.py`, `tests/test_native.py`, opt-in `--socket`;
-  the C gateway and the shared recorded exchanges are left); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
+  both gateways with parity tests (done for both gateways: `moirai/native.py`, `src/native.c`, opt-in `--socket`, shared recorded exchanges `tests/native/`); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
   left: the stateless-to-managed mapping and the transcript filter, and a launcher in `make install`); move
   `moirai-chat` and the dashboard to the native protocol; remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
   by default; then port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
