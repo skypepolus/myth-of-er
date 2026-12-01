@@ -165,6 +165,8 @@ it again. Files outside the project directory are out of reach (a command is a s
 why it is approved by you). Useful options:
 
 - `--read-only`: no edits and no commands.
+- `--approvals gateway` (or `both`): let the dashboard answer the questions too (Tools tab of the window, or
+  `ananke/tools/ananke_dash.py approvals default`), also for a client with no terminal.
 - `--yes`: approve everything without asking (only for a directory you can afford to lose changes in).
 - `--suspend auto|ask|never`: what to do when the model itself asks to be stopped while a long command runs (the default,
   `auto`, only when the Mac's memory is short).

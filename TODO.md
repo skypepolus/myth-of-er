@@ -16,8 +16,8 @@ Priority now is general usability for end users (see "Deferred").
 
 ## Gaps for end users
 
-4. **Dashboard.** There is no button to launch the engine itself (only the gateway), and no approval hooks for the
-   client's tools. Neither has been requested.
+4. **Dashboard.** There is no button to launch the engine itself (only the gateway). Approvals appear in the window
+   only while the tool-call display is on, and the window's approvals box has not been used on a screen yet (it builds).
 5. **Granite-H and RWKV-7 client tools are the thin ones.** They make one call per reply, a replay writes call IDs as
    `call_1`, `call_2`, ... and non-ASCII text in a call or result is escaped in the Python gateway's replay and written
    as is in the C gateway's. Granite-H-Small Q4_K_M fixed a bug through `moirai-chat --workspace` live, after several
