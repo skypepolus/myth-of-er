@@ -26,12 +26,13 @@ Priority now is general usability for end users (see "Deferred").
    `context_tokens`: the engine's limit is read from its session metadata, so it follows the build; `managed_only`), and
    `summary_chunk_chars` (36,000 by default for Qwen, capped to the context) makes a compaction a few requests instead of
    a dozen: the same 50K-token prefix should take about 4 requests, roughly 4 minutes instead of 8.5, because the prefill
-   (about 150 s at 350 tok/s) is the floor. A live run with a tight budget (16 modules, 4 compactions, every test passed)
-   checked the mechanism on the real engine; the large-prefix timing is still to be measured. Open: summarizing in the
-   live session instead (the model already holds the whole prefix in its KV cache, so a compaction would cost only the
-   summary's generation, about 20 s at 18 tok/s, plus the seeded session's small prefill; it needs the summary turn
-   appended to the live session and a fall back to the runs when the session is full); progress during a compaction
-   (item 7); a friendlier refusal at the limit, for a conversation whose compaction is impossible; and the client should
+   (about 150 s at 350 tok/s) is the floor. **And a live session now summarizes itself** (`summary_in_session`, on in
+   the Qwen default): the compaction is the summary's reply plus a small prefill. A live run (70 modules, 136 rounds,
+   every test passed, budget set so that it compacted at about 18K and 36K estimated tokens) took 35 s and 37 s per
+   compaction, with no fall back to the runs; the chunked path took 513 s for a 50K-token prefix. Open: the quality of
+   the 250-word summary for a long coding session has only this one run behind it (a larger limit is a setting away,
+   at about 55 s per 1000 tokens); a compaction after an idle suspend or a restart still reads the prefix in runs;
+   progress during a compaction (item 7); a friendlier refusal at the limit, for a conversation whose compaction is impossible; and the client should
    not time out. The history search index now covers tool messages
    too. Also found: temporary KV files of killed engines stay in `/tmp` for ever (eleven from earlier days, 17 GiB on
    disk); the gateway could remove the ones whose engine is not running when it starts.
