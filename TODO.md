@@ -136,6 +136,14 @@ Priority now is general usability for end users (see "Deferred").
     one), and a Python tool only where no C version exists (today the proxy, `moirai-chat`, `maintenance`). Each item above is
     then ported when it is wanted, not as a condition of anything (see "Every feature is written twice").
 
+13. **A Qwen3.8 engine session's cache file can fill its whole 16 GiB on disk.** Seen once (a live run that switched between two
+    chats): the session of the Python gateway, resumed more than once, held 16,384 MiB (`st_blocks`) of its `attention.kv`
+    for a 22,000-token chat, where the C gateway's sessions stayed at about 1,400 MiB for the same chat however often they
+    were resumed. The disk limit (32 GiB by default, `moirae/shared/kv_cache_limit.c`) counts the real blocks, so one such
+    cache, with a second chat resumed, trims the first chat's cache and its next return replays (about 50 s). Not reproduced,
+    not explained; to find out: a Python-gateway run with `st_blocks` of `attention.kv` printed after each turn, and what
+    the engine does with a reused file (`map_persistent_kv_cache`, `shm_utils.c`).
+
 ## Later
 
 - **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (decided direction; nothing
