@@ -103,6 +103,16 @@ curl -s http://127.0.0.1:8080/health          # {"status":"ok"}
 curl -s http://127.0.0.1:8080/v1/models       # the model IDs to use below, with what each supports
 ```
 
+After an installed Qwen3.8 Q4_K_M tree exists, the repository can rehearse the real acceptance path in one command:
+
+```bash
+MYTH_OF_ER_HOME="$HOME/myth-of-er" make accept-qwen3-8
+```
+
+It uses the installed dashboard, C gateway, proxy, real Metal model and terminal client to verify health, model listing,
+non-streaming and streaming chat, managed transcript continuation, gateway restart, conversation resume, a client-owned
+workspace read, and clean shutdown. It is deliberately not part of `make test`; it needs real weights and loads the model.
+
 Model IDs look like `qwen3.8-27b-q4_k_m` or `granite-4.0-h-small-q4_k_m`. In `/v1/models`, a model with
 `"client_tools": true` can be given tools by its client (the Moirai client's `--workspace`, or an agent such as
 Continue); the others are chat-only.

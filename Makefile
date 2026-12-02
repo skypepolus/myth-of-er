@@ -38,7 +38,7 @@ endif
 CATALOG = ananke/chat_templates.json
 APPDIR ?= $(CURDIR)/build
 
-.PHONY: all engines gateway check install uninstall test test-ananke test-moirai venv app install-app clean help
+.PHONY: all engines gateway check install uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
 
 all: engines gateway
 
@@ -47,6 +47,7 @@ help:
 	@echo "make install       install under $(MOIRAE_PREFIX) and $(MOIRAI_PREFIX)"
 	@echo "make uninstall     remove what install wrote (weights and conversations stay)"
 	@echo "make test          ananke and moirai tests"
+	@echo "make accept-qwen3-8  installed-tree Qwen3.8 Q4_K_M real-model smoke (MYTH_OF_ER_HOME)"
 	@echo "make check         look for the tools the build needs"
 	@echo "make venv          create .venv with the Python packages the tests and MCP servers use"
 	@echo "make app           build the dashboard window, AnankeDashboard.app, into $(APPDIR)"
@@ -112,6 +113,9 @@ test-ananke:
 
 test-moirai:
 	$(MAKE) -C moirai test CC="$(CC)" PYTHON="$(PYTHON)"
+
+accept-qwen3-8:
+	$(PYTHON) moirai/tests/e2e_qwen3_8_installed.py --home "$(SUITE_HOME)"
 
 venv:
 	$(PYTHON) -m venv .venv
