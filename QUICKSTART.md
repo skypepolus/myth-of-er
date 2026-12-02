@@ -156,10 +156,10 @@ Things that help:
 
 Chatbox sends the whole transcript with every message. The Moirai client does not: it sends only the new message and lets
 the gateway keep the conversation, so you get history search, wake-ups from timers, and conversations you can list and
-resume. It is the command `moirai-chat`, which `make install` put in `~/.moirai/bin`; it needs only Python 3 (the one
-from the Xcode command line tools will do). It speaks to a gateway on the same machine through its Unix socket
-(`make install-client PREFIX=DIR`
-in `moirai/` writes just the client, as `DIR/bin/moirai-chat` and `DIR/lib/moirai-chat`; copy both, keeping that layout).
+resume. It is the command `moirai-chat`, which `make install` puts in `~/.moirai/bin`. The installed basic client is a C99
+binary with no Python runtime dependency and speaks to a gateway on the same machine through its Unix socket
+(`make install-client PREFIX=DIR` in `moirai/` writes only `DIR/bin/moirai-chat`; the full Python reference is
+installed separately with `make install-client-python`).
 
 ```bash
 export PATH="$HOME/.moirai/bin:$PATH"     # once, or put this line in ~/.zshrc
@@ -168,7 +168,9 @@ moirai-chat --list                                                      # the ne
 moirai-chat --last                                                      # go on with the newest
 ```
 
-(From a checkout without installing, `python3 -m moirai.chat ...` in the `moirai` directory does the same.)
+(From a checkout without installing, `python3 -m moirai.chat ...` in the `moirai` directory runs the full Python reference
+client. The installed `moirai-chat` is native and currently covers basic chat, list/resume/history/title and reasoning;
+workspace tools, events and approvals remain Python-client features until their port.)
 
 The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or under
 `$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). There is no HTTP mode: a chat from another machine is an

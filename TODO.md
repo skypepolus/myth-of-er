@@ -204,14 +204,15 @@ the Python parity tests until that surface is removed.
    restart/resume, `make accept-qwen3-8` and Continue CLI pass without Python in
    the OpenAI serving process. Python-created `proxy-mapping.json` state is
    also continued by the C proxy.
-3. **Native C terminal client.** Port `moirai-chat` while preserving its command
-   name and option interface. Do the read/conversation surface first (`--list`,
-   models, new/resume/history/release, streamed turns), then reasoning, events,
-   approvals and client-owned workspace tools. The workspace phase is separate
+3. **Native C terminal client (MVP done).** The installed `moirai-chat` preserves
+   its command name and basic option interface for `--list`, models,
+   new/resume/last/history/release, titles and streamed turns with reasoning.
+   Left: events, approvals and client-owned workspace tools. The workspace
+   phase is separate
    because path confinement, edit diffs, process control and signal handling
-   need dedicated security tests. **Acceptance:** basic local chat and resume
-   run as a C executable with no Python process; workspace tools remain disabled
-   until their parity/security suite passes.
+   need dedicated security tests. The Python client remains installable with
+   `make install-client-python`. **Acceptance completed for the MVP:** basic
+   local chat and resume run as a C executable with no Python process.
 4. **Native Swift/dashboard management path.** The Swift app currently runs
    `ananke_dash.py` for every operation. Move serving-time management to Swift
    and/or a small C management daemon: process discovery, settings, gateway
