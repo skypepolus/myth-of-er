@@ -136,13 +136,17 @@ Priority now is general usability for end users (see "Deferred").
     one), and a Python tool only where no C version exists (today the proxy, `moirai-chat`, `maintenance`). Each item above is
     then ported when it is wanted, not as a condition of anything (see "Every feature is written twice").
 
-13. **A Qwen3.8 engine session's cache file can fill its whole 16 GiB on disk.** Seen once (a live run that switched between two
-    chats): the session of the Python gateway, resumed more than once, held 16,384 MiB (`st_blocks`) of its `attention.kv`
-    for a 22,000-token chat, where the C gateway's sessions stayed at about 1,400 MiB for the same chat however often they
-    were resumed. The disk limit (32 GiB by default, `moirae/shared/kv_cache_limit.c`) counts the real blocks, so one such
-    cache, with a second chat resumed, trims the first chat's cache and its next return replays (about 50 s). Not reproduced,
-    not explained; to find out: a Python-gateway run with `st_blocks` of `attention.kv` printed after each turn, and what
-    the engine does with a reused file (`map_persistent_kv_cache`, `shm_utils.c`).
+13. **A Qwen3.8 engine session's cache file once took its whole 16 GiB (or half of it) on disk; not explained, now bounded.**
+    Seen in one live run that switched between two chats (and killed gateways): sessions of both gateways held 8 to 16 GiB
+    (`st_blocks`) of `attention.kv` for a 22,000-token chat, which is 1.3 GiB when sparse. The disk limit (32 GiB) counts
+    blocks, so such a file pushed a neighbour's cache out and its next return replayed (about 50 s). It did **not** recur in
+    later runs on the same engine, with both gateways: repeated resumes, `kill -9` of a live engine, a limit that evicts
+    every switch, ten minutes idle, a live engine's mapped memory (dirty 0 K) all left the cache at 1.3 to 1.5 GiB. The
+    engine now gives back the blocks beyond the checkpoint's positions at each checkpoint and at resume (`moirae_kv_release_tail`,
+    `F_PUNCHHOLE`), logs when it does, and the unit test and a live run (a cache inflated to 15.8 GiB came back to 1.3 GiB on
+    resume, which took 2.1 s and answered correctly) show that it works. The cause may be APFS allocating ahead of
+    writes under conditions not seen again; if a `Gave back` line appears in a log, note when. The Granite-H engine's own
+    copy of the cache code does not do this.
 
 ## Later
 
