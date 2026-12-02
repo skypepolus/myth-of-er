@@ -66,16 +66,17 @@ dashboard does.
 ## 3. Start the gateway
 
 **With the dashboard.** Select the installation (**default**) in the window, open the **Settings** tab and use the
-**Gateway** box at the top: choose the default model, check the port (it proposes the first free one from 8080) and
+**Gateway** box at the top: choose the default model and
 press **Start**. It starts the gateway with the settings chosen below it (default system prompt, built-in MCP servers),
-shows `Running at http://127.0.0.1:8080/v1`, and offers **Copy URL**, **Stop** and the gateway's log. The sidebar
-shows the port of a running gateway. The gateway is detached: it keeps running when you close the dashboard, and the
+and by default the OpenAI proxy beside it on port 8080 (the **Start the OpenAI proxy** switch and port below it change that),
+shows `Running on socket ...` and `OpenAI proxy at http://127.0.0.1:8080/v1` with **Copy URL**, **Stop** and the gateway's
+log. The gateway itself has no HTTP: it serves a local socket, and the proxy is what Chatbox talks to. The gateway is detached: it keeps running when you close the dashboard, and the
 dashboard finds it again when you reopen it. In the terminal dashboard, `u` starts a gateway and `h` stops it.
 
 **From the command line** (the same thing):
 
 ```bash
-python3 ananke/tools/ananke_dash.py start default [--port 8080] [--model qwen3.8-27b-q4_k_m]
+python3 ananke/tools/ananke_dash.py start default [--model qwen3.8-27b-q4_k_m] [--proxy-port 8080 | --no-proxy]
 python3 ananke/tools/ananke_dash.py log default      # the end of its log
 python3 ananke/tools/ananke_dash.py stop default
 ```
@@ -84,7 +85,8 @@ python3 ananke/tools/ananke_dash.py stop default
 
 ```bash
 ~/.moirai/bin/moirai --discover > moirai.json   # a configuration for the models you have installed (default: the first one)
-~/.moirai/bin/moirai --config moirai.json       # http://127.0.0.1:8080/v1
+~/.moirai/bin/moirai --config moirai.json --socket    # the native socket ~/.moirai/run/moirai.sock
+~/.moirai/bin/moirai-proxy --port 8080                # the OpenAI endpoint, http://127.0.0.1:8080/v1
 ```
 
 (`ananke_dash.py run default -- ~/.moirai/bin/moirai --config moirai.json` does the same with the dashboard's settings.
@@ -92,7 +94,7 @@ A gateway built but not installed finds its catalog only from `moirai/`; set `AN
 `ananke/chat_templates.json` otherwise.)
 The Python gateway is the same service: `python3 -m moirai --config moirai.json` from the `moirai` directory.
 
-Check it from another terminal:
+Check it from another terminal (the proxy answers; the gateway itself has no HTTP):
 
 ```bash
 curl -s http://127.0.0.1:8080/health          # {"status":"ok"}
@@ -111,17 +113,15 @@ is loaded at a time; asking for another one replaces it.
 1. Open **Settings → Model Providers**, add a provider and choose the **OpenAI API** (OpenAI-compatible) type. The
    labels vary a little between Chatbox versions.
 2. **API host / address:** `http://127.0.0.1:8080/v1`
-3. **API key:** anything (for example `unused`). The default gateway does no authentication; it listens on
+3. **API key:** anything (for example `unused`). The proxy does no authentication by default; it listens on
    `127.0.0.1` only.
 4. **Model:** add a model by hand with an ID from `/v1/models`, then select it in a chat.
 
-**Through the proxy (optional).** `make install` also put `moirai-proxy` in `~/.moirai/bin`. With a gateway started from the
-dashboard (it serves the native socket), run `moirai-proxy --port 8081` and give Chatbox `http://127.0.0.1:8081/v1` as
-the API host instead. The proxy keeps each chat in a conversation of the gateway, so that a long chat is compacted and
-not refused, going back to a chat is quick, and the chats show up in `moirai-chat --list` and the dashboard. It needs
-no more setting up than the port (see `moirai/README.md`, "OpenAI proxy"). To have the dashboard start and stop it with
-the gateway, switch on **Start an OpenAI proxy beside the gateway** in the Settings tab (or `ananke_dash.py proxy default
-8081`, or `w` in the terminal): the next **Start** then runs both, and **Stop** stops both.
+**The proxy.** The dashboard starts `moirai-proxy` beside the gateway, on port 8080 by default (`ananke_dash.py proxy default
+off` or the window's switch turns that off, `proxy default 8081` or `w` in the terminal chooses another port, and **Stop**
+stops both). By hand, `moirai-proxy --port 8080` does the same in front of a gateway's socket. The proxy keeps each chat in a
+conversation of the gateway, so that a long chat is compacted and not refused, going back to a chat is quick, and the chats
+show up in `moirai-chat --list` and the dashboard (see `moirai/README.md`, "OpenAI proxy").
 
 Things that help:
 
@@ -153,9 +153,8 @@ moirai-chat --last                                                      # go on 
 (From a checkout without installing, `python3 -m moirai.chat ...` in the `moirai` directory does the same.)
 
 The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or under
-`$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). `--url http://127.0.0.1:8080`
-(or `$MOIRAI_URL`; use the port your gateway really has) talks HTTP instead, as it must for a gateway on another machine
-or one started without a socket, and `--token-env VAR` names the variable that holds a bearer token for it. Type a message and press
+`$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). There is no HTTP mode: a chat from another machine is an
+OpenAI client of the proxy. Type a message and press
 Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
 `--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
 `/file`, `/paste`, `/tools`, `/quit` and more. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
@@ -210,7 +209,7 @@ suite's three trees: programs, models and engine sessions go to `$MYTH_OF_ER_HOM
 export MYTH_OF_ER_HOME=/tmp/er            # keep it short: a Unix socket path holds 103 bytes (make install checks)
 make install                               # into /tmp/er/.moirae and /tmp/er/.moirai
 python3 ananke/tools/ananke_dash.py install default all-MiniLM-L6-v2 --accept-license apache-2.0   # a small real download
-python3 ananke/tools/ananke_dash.py start default --port 8090                                     # a port your own gateway does not use
+python3 ananke/tools/ananke_dash.py start default --proxy-port 8090                               # a proxy port your own one does not use
 /tmp/er/.moirai/bin/moirai-chat                                                                  # by the gateway's socket
 python3 ananke/tools/ananke_dash.py stop default
 rm -rf /tmp/er                             # and the rehearsal is gone; `unset MYTH_OF_ER_HOME` returns to your own tree
@@ -231,10 +230,10 @@ steps, not a Mac without the prerequisites (`make check` tells you which of thos
 
 | What you see | What to do |
 | --- | --- |
-| Connection refused | The gateway is not running, or uses another port (`--port`). |
+| Connection refused | The proxy is not running (start the gateway from the dashboard, or `moirai-proxy --port 8080`), or uses another port (`--proxy-port`). `moirai-chat` says "no gateway is listening" when there is no socket. |
 | `moirai: invalid chat_template ...` | The gateway cannot find the chat-template catalog: run `make install`, start it from the dashboard, or set `ANANKE_CHAT_TEMPLATES` to `ananke/chat_templates.json`. |
-| `port 8080 on 127.0.0.1 is in use` | Something else listens there; use another port (the dashboard proposes a free one). |
-| Chatbox lists no models | Add the model ID by hand; the gateway answers `/v1/models` with what is in `moirai.json`. |
+| `port 8080 on 127.0.0.1 is in use` | Something else listens there (another proxy, perhaps); the gateway starts without the proxy and says so. Give another port with `--proxy-port` or `proxy NAME PORT`. |
+| Chatbox lists no models | Add the model ID by hand; the proxy answers `/v1/models` with what is in `moirai.json`. |
 | First reply takes very long | The engine is loading the weights; wait, and check the gateway's terminal for engine messages. |
 | HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `client_tools: true` (a Qwen model for `--workspace`). |
 | HTTP 400 `context_length_exceeded` | The prompt is larger than the engine build allows; start a new chat or use a larger build. |

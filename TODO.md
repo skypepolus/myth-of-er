@@ -150,8 +150,8 @@ Priority now is general usability for end users (see "Deferred").
 
 ## Later
 
-- **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (decided direction; nothing
-  built). The gateway would keep only its native protocol (a turn in a named conversation, a stream of typed events:
+- **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (done except the C proxy and the transcript
+  filter). The gateway keeps only its native protocol (a turn in a named conversation, a stream of typed events:
   text, reasoning, tool call, progress, end, error, plus the session, events, approvals and settings endpoints it has),
   and a proxy would own `/v1/chat/completions`, `/v1/models`, the OpenAI message, `tool_calls`, finish and error shapes,
   and the mapping of a client's stateless requests to managed conversations (a fingerprint of the message prefix says
@@ -164,15 +164,14 @@ Priority now is general usability for end users (see "Deferred").
   both gateways with parity tests (done for both gateways: `moirai/native.py`, `src/native.c`, opt-in `--socket`, shared recorded exchanges `tests/native/`); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
   done: the stateless-to-managed mapping, `--stateless managed`, the default after a run against real Qwen3.8 (ROADMAP Phase 17);
   the launcher is `moirai-proxy`, installed by `make install`, and the dashboard (window, terminal `w`, `start --proxy-port`) starts and stops it beside the gateway; left: the transcript filter); move
-  done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket, HTTP only as the fallback for a gateway without one;
-  left: remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
-  by default; then port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
+  done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket; done: the OpenAI endpoints are removed from both gateways (they serve the socket only), the dashboard starts the proxy by default on port 8080, and `moirai-chat` has no HTTP mode;
+  left: port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
   `AF_UNIX`, `SOCK_STREAM` socket between the gateway and its clients (the proxy, `moirai-chat`, the dashboard), not
   TCP and HTTP(S): framed messages in place of HTTP requests and server-sent events, a socket path with file permissions
   in place of a port, a bearer token, CORS and origin checks, and the proxy is the only place that listens on the
   network, with TLS if it is wanted. The document settles the framing (length-prefixed JSON), one exchange per connection (a close detaches; cancel is reserved until the engine can interrupt) and the event and approval streams. Costs: every OpenAI client depends on
   the proxy, a second hop for every token with streaming and cancellation to carry across it, and most parity tests
-  would change. Until then, do not add OpenAI-specific behaviour to the gateway.
+  would change. Do not add OpenAI-specific behaviour to the gateways: they speak only the native protocol (the C one still builds an OpenAI-shaped request inside `src/native.c`; a native-shaped core is a later refactor).
 
 - **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
   and options would stay.
