@@ -119,7 +119,9 @@ is loaded at a time; asking for another one replaces it.
 dashboard (it serves the native socket), run `moirai-proxy --port 8081` and give Chatbox `http://127.0.0.1:8081/v1` as
 the API host instead. The proxy keeps each chat in a conversation of the gateway, so that a long chat is compacted and
 not refused, going back to a chat is quick, and the chats show up in `moirai-chat --list` and the dashboard. It needs
-no more setting up than the port (see `moirai/README.md`, "OpenAI proxy").
+no more setting up than the port (see `moirai/README.md`, "OpenAI proxy"). To have the dashboard start and stop it with
+the gateway, switch on **Start an OpenAI proxy beside the gateway** in the Settings tab (or `ananke_dash.py proxy default
+8081`, or `w` in the terminal): the next **Start** then runs both, and **Stop** stops both.
 
 Things that help:
 
