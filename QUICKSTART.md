@@ -115,6 +115,12 @@ is loaded at a time; asking for another one replaces it.
    `127.0.0.1` only.
 4. **Model:** add a model by hand with an ID from `/v1/models`, then select it in a chat.
 
+**Through the proxy (optional).** `make install` also put `moirai-proxy` in `~/.moirai/bin`. With a gateway started from the
+dashboard (it serves the native socket), run `moirai-proxy --port 8081` and give Chatbox `http://127.0.0.1:8081/v1` as
+the API host instead. The proxy keeps each chat in a conversation of the gateway, so that a long chat is compacted and
+not refused, going back to a chat is quick, and the chats show up in `moirai-chat --list` and the dashboard. It needs
+no more setting up than the port (see `moirai/README.md`, "OpenAI proxy").
+
 Things that help:
 
 - **Turn off automatic title generation** and other side requests, if your version has such a setting. Moirai keeps

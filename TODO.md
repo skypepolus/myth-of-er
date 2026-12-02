@@ -163,7 +163,7 @@ Priority now is general usability for end users (see "Deferred").
   what it removed. Order of work: write the native protocol document (done: `moirai/NATIVE_PROTOCOL.md`, with its open questions in section 13); add the native endpoint beside the OpenAI one in
   both gateways with parity tests (done for both gateways: `moirai/native.py`, `src/native.c`, opt-in `--socket`, shared recorded exchanges `tests/native/`); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
   done: the stateless-to-managed mapping, `--stateless managed`, the default after a run against real Qwen3.8 (ROADMAP Phase 17);
-  left: the transcript filter, and a launcher in `make install`); move
+  the launcher is `moirai-proxy`, installed by `make install`; left: the transcript filter); move
   done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket, HTTP only as the fallback for a gateway without one;
   left: remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
   by default; then port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
