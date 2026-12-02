@@ -91,9 +91,10 @@ stopped. See the Moirai README for the procedures and their limits.
   turns, conversations, models, readiness, metrics, events and approvals.
   Feature-parity details and remaining implementation differences are listed
   in [Moirai's roadmap](./moirai/ROADMAP.md).
-- The Python OpenAI proxy exposes `/v1/chat/completions`, `/v1/models`,
+- The installed C99 OpenAI proxy exposes `/v1/chat/completions`, `/v1/models`,
   `/health`, `/ready` and the OpenAI request/response adaptation. It is the
-  only HTTP listener and owns authentication and CORS policy.
+  only HTTP listener and owns authentication and CORS policy. The Python proxy
+  remains the reference for the stateless transcript-mapping parity work.
 - `moirai-chat` is a same-machine native client. The Python terminal offers
   standalone chat, model switching, and explicit file attachments.
 - The optional Python MCP CLI launches a configured local stdio server,

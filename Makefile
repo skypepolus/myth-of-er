@@ -38,13 +38,14 @@ endif
 CATALOG = ananke/chat_templates.json
 APPDIR ?= $(CURDIR)/build
 
-.PHONY: all engines gateway check install uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
+.PHONY: all engines gateway check install upgrade uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
 
 all: engines gateway
 
 help:
 	@echo "make               build the engines ($(ENGINES)) and the gateway"
 	@echo "make install       install under $(MOIRAE_PREFIX) and $(MOIRAI_PREFIX)"
+	@echo "make upgrade       safely replace programs in an existing installation (data stays)"
 	@echo "make uninstall     remove what install wrote (weights and conversations stay)"
 	@echo "make test          ananke and moirai tests"
 	@echo "make accept-qwen3-8  installed-tree Qwen3.8 Q4_K_M real-model smoke (MYTH_OF_ER_HOME)"
@@ -97,7 +98,20 @@ install: all
 	@echo "Installed. Model weights come next: python3 ananke/tools/ananke_dash.py tui (Models, n), or see QUICKSTART.md."
 	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json --socket"
 	@echo "Chat with it: $(MOIRAI_PREFIX)/bin/moirai-chat (native socket; add $(MOIRAI_PREFIX)/bin to your PATH to type just moirai-chat)"
-	@echo "For an OpenAI client (Chatbox), start the proxy: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8080"
+	@echo "For an OpenAI client (Chatbox), start the proxy: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8888"
+
+upgrade:
+	@test -x "$(MOIRAI_PREFIX)/bin/moirai" -a -d "$(MOIRAE_PREFIX)/bin" || { \
+		echo "nothing to upgrade under $(SUITE_HOME): run make install first"; \
+		exit 1; \
+	}
+	@pids=`pgrep -f '[m]oirai .*--config|-m [m]oirai ' 2>/dev/null | tr '\n' ' '`; \
+	if test -n "$$pids"; then \
+		echo "upgrade refused: a gateway is running (pid $$pids)"; \
+		echo "stop it first (python3 ananke/tools/ananke_dash.py stop NAME), then run make upgrade again"; \
+		exit 1; \
+	fi
+	@$(MAKE) --no-print-directory install
 
 uninstall:
 	$(MAKE) -C moirae uninstall PREFIX="$(MOIRAE_PREFIX)"

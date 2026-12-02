@@ -167,7 +167,7 @@ Priority now is general usability for end users (see "Deferred").
   both gateways with parity tests (done for both gateways: `moirai/native.py`, `src/native.c`, opt-in `--socket`, shared recorded exchanges `tests/native/`); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
   done: the stateless-to-managed mapping, `--stateless managed`, the default after a run against real Qwen3.8 (ROADMAP Phase 17);
   the launcher is `moirai-proxy`, installed by `make install`, and the dashboard (window, terminal `w`, `start --proxy-port`) starts and stops it beside the gateway; left: the transcript filter); move
-  done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket; done: the OpenAI endpoints are removed from both gateways (they serve the socket only), the dashboard starts the proxy by default on port 8080, and `moirai-chat` has no HTTP mode;
+  done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket; done: the OpenAI endpoints are removed from both gateways (they serve the socket only), the dashboard starts the proxy by default on port 8888, and `moirai-chat` has no HTTP mode;
   left: port the proxy to C, so that the runtime stays free of Python. The native protocol runs over an
   `AF_UNIX`, `SOCK_STREAM` socket between the gateway and its clients (the proxy, `moirai-chat`, the dashboard), not
   TCP and HTTP(S): framed messages in place of HTTP requests and server-sent events, a socket path with file permissions
@@ -176,13 +176,65 @@ Priority now is general usability for end users (see "Deferred").
   the proxy, a second hop for every token with streaming and cancellation to carry across it, and a different parity
   surface. Do not add OpenAI-specific behaviour to the gateways: they speak only the native protocol (the C one still builds an OpenAI-shaped request inside `src/native.c`; a native-shaped core is a later refactor).
 
-- **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
-  and options would stay.
-- **A Moirai client GUI**, once the client CLI is mature: a window for the same conversations, history, tools and
-  approvals (the dashboard's SwiftUI app is the starting point for a native one).
-- **No Python dependency in any runtime.** Port what still needs `python3` when it runs (the chat client, the dashboard
-  and the model installer and converters, and anything else found) to C99 or native code, and keep the Python code as the
-  reference implementation that the native one is tested against, as the Python gateway already is for the C gateway.
+### Remove Python from the serving runtime
+
+Keep the Python gateway and Python tools as development references during the
+port. “Runtime” means processes serving a user after models are installed; model
+installation and conversion remain tooling until the final, separately tracked
+milestone. Land each milestone behind an independently usable binary and retain
+the Python parity tests until that surface is removed.
+
+1. **C OpenAI proxy MVP (done).** `build/moirai-proxy` is a C99 binary with the native Unix
+   socket client, bounded HTTP request parsing, config selection, auth/CORS and
+   the explicit managed-request path: `/health`, `/ready`, `/v1/models` and
+   `/v1/chat/completions`, non-streaming and SSE. This accepts an explicit
+   `moirai_session_id`; it need not yet fingerprint arbitrary Chatbox replayed
+   transcripts. Reuse `src/json.c`, `src/buf.c` and the native protocol tests.
+   **Acceptance completed:** `make accept-qwen3-8` passes with the installed C
+   proxy and C gateway, and Continue CLI 1.5.47 completes its read-tool and
+   no-tool cases. `tests/test_proxy_c.py` covers the MVP and
+   `install-proxy-python` retains the Python reference implementation. OpenAPI
+   clients can therefore run with no Python process present.
+2. **C proxy parity.** Port the `--stateless managed` fingerprint/mapping
+   (`proxy-mapping.json`, atomically written with mode 0600), unmanaged fallback,
+   busy wait/retry, OpenAI error mapping, tool calls, vision content and all
+   configuration precedence. Keep Python's proxy as the test oracle and make
+   `tests/test_proxy.py` run unchanged against both binaries.
+   **Acceptance:** `make test`, real Qwen3.8 streaming, restart/resume and
+   `make accept-qwen3-8` pass without Python in the OpenAI serving process.
+3. **Native C terminal client.** Port `moirai-chat` while preserving its command
+   name and option interface. Do the read/conversation surface first (`--list`,
+   models, new/resume/history/release, streamed turns), then reasoning, events,
+   approvals and client-owned workspace tools. The workspace phase is separate
+   because path confinement, edit diffs, process control and signal handling
+   need dedicated security tests. **Acceptance:** basic local chat and resume
+   run as a C executable with no Python process; workspace tools remain disabled
+   until their parity/security suite passes.
+4. **Native Swift/dashboard management path.** The Swift app currently runs
+   `ananke_dash.py` for every operation. Move serving-time management to Swift
+   and/or a small C management daemon: process discovery, settings, gateway
+   start/stop, conversation listing, events and approvals. Keep Python
+   installation, conversion and archival tooling behind explicit operator
+   commands. **Acceptance:** the window can start, observe and stop the C
+   gateway/C proxy, view conversations and answer approvals without spawning
+   Python.
+5. **Python-free installation tooling (optional, last).** Decide whether this
+   is required for the product or whether Python remains an installer-only
+   dependency. If required, replace the model catalog/download stream, license
+   flow, tokenizer/config JSON, `safetensors` conversion and quantization tools
+   in native code. **Acceptance:** fresh Qwen3.8 download, AOT conversion,
+   Q4_K_M quantization and installation work on a machine with no Python.
+
+Before a Python-free runtime is declared complete, align the remaining
+Python/C native differences that a C proxy would otherwise expose: C may send a
+managed `started` late, `ready` differs while generating, tool-result byte
+limits differ, and unmanaged `session.current`/metrics detail differs. Fix those
+in the native contract first, rather than teaching the C proxy Python-specific
+workarounds.
+
+- **A Moirai client GUI**, once the client CLI is mature: a window for the same
+  conversations, history, tools and approvals (the dashboard's SwiftUI app is
+  the starting point for a native one).
 
 ## Paths to revisit
 
