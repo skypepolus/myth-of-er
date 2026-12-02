@@ -137,15 +137,17 @@ in `moirai/` writes just the client, as `DIR/bin/moirai-chat` and `DIR/lib/moira
 
 ```bash
 export PATH="$HOME/.moirai/bin:$PATH"     # once, or put this line in ~/.zshrc
-moirai-chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m      # a new conversation
+moirai-chat --model qwen3.8-27b-q4_k_m                                  # a new conversation
 moirai-chat --list                                                      # the newest conversations
 moirai-chat --last                                                      # go on with the newest
 ```
 
 (From a checkout without installing, `python3 -m moirai.chat ...` in the `moirai` directory does the same.)
 
-`--url` defaults to `$MOIRAI_URL` (use the port your gateway really has; the dashboard proposes a free one), and
-`--token-env VAR` names the variable that holds a bearer token if the gateway wants one. Type a message and press
+The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or under
+`$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). `--url http://127.0.0.1:8080`
+(or `$MOIRAI_URL`; use the port your gateway really has) talks HTTP instead, as it must for a gateway on another machine
+or one started without a socket, and `--token-env VAR` names the variable that holds a bearer token for it. Type a message and press
 Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
 `--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
 `/file`, `/paste`, `/tools`, `/quit` and more. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
@@ -155,7 +157,7 @@ saved to resume later; `--keep` leaves it open.
 on the gateway (the gateway may be another computer, or another user's):
 
 ```bash
-moirai-chat --url http://127.0.0.1:8080 --model qwen3.8-27b-q4_k_m --workspace ~/my-project
+moirai-chat --model qwen3.8-27b-q4_k_m --workspace ~/my-project
 ```
 
 The model can then read files, search them, edit them and run commands, such as your tests, in that directory. It reads
@@ -201,7 +203,7 @@ export MYTH_OF_ER_HOME=/tmp/er            # keep it short: a Unix socket path ho
 make install                               # into /tmp/er/.moirae and /tmp/er/.moirai
 python3 ananke/tools/ananke_dash.py install default all-MiniLM-L6-v2 --accept-license apache-2.0   # a small real download
 python3 ananke/tools/ananke_dash.py start default --port 8090                                     # a port your own gateway does not use
-/tmp/er/.moirai/bin/moirai-chat --url http://127.0.0.1:8090
+/tmp/er/.moirai/bin/moirai-chat                                                                  # by the gateway's socket
 python3 ananke/tools/ananke_dash.py stop default
 rm -rf /tmp/er                             # and the rehearsal is gone; `unset MYTH_OF_ER_HOME` returns to your own tree
 ```

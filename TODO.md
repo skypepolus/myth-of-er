@@ -152,7 +152,8 @@ Priority now is general usability for end users (see "Deferred").
   both gateways with parity tests (done for both gateways: `moirai/native.py`, `src/native.c`, opt-in `--socket`, shared recorded exchanges `tests/native/`); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
   done: the stateless-to-managed mapping, `--stateless managed`, opt-in until run against a real model;
   left: the transcript filter, and a launcher in `make install`); move
-  `moirai-chat` and the dashboard to the native protocol; remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
+  done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket, HTTP only as the fallback for a gateway without one;
+  left: remove the OpenAI endpoints from the gateways once the dashboard starts the proxy
   by default; then port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
   `AF_UNIX`, `SOCK_STREAM` socket between the gateway and its clients (the proxy, `moirai-chat`, the dashboard), not
   TCP and HTTP(S): framed messages in place of HTTP requests and server-sent events, a socket path with file permissions
