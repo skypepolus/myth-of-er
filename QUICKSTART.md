@@ -2,7 +2,8 @@
 
 This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat window) and in the **Moirai client**
 (`moirai-chat`, a terminal chat that can also work on a project of yours as a coding agent). Both talk to
-**moirai**, the OpenAI-compatible gateway of this repository, which drives a **moirae** engine on your Mac's GPU.
+**moirai**, the coordinator of this repository, whose separate OpenAI proxy talks to clients and drives a **moirae**
+engine on your Mac's GPU.
 
 You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or later); Intel Macs are not supported, and
 only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
@@ -43,8 +44,9 @@ is disabled when the disk cannot take it. A bar shows the progress, and Cancel r
 download takes as long as your connection does (about 36 minutes at 25 MB/s).
 
 Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want history search: with it, a managed
-conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages. Chatbox keeps its
-own history and doesn't use it.
+conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages. The proxy also
+maps an OpenAI client's replayed transcript onto managed conversations by default, so Chatbox chats can use the same
+conversation record, compaction and memory.
 
 **In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks (and
 offers MiniLM).
@@ -140,7 +142,8 @@ Things that help:
 Chatbox sends the whole transcript with every message. The Moirai client does not: it sends only the new message and lets
 the gateway keep the conversation, so you get history search, wake-ups from timers, and conversations you can list and
 resume. It is the command `moirai-chat`, which `make install` put in `~/.moirai/bin`; it needs only Python 3 (the one
-from the Xcode command line tools will do) and can run on another machine than the gateway (`make install-client PREFIX=DIR`
+from the Xcode command line tools will do). It speaks to a gateway on the same machine through its Unix socket
+(`make install-client PREFIX=DIR`
 in `moirai/` writes just the client, as `DIR/bin/moirai-chat` and `DIR/lib/moirai-chat`; copy both, keeping that layout).
 
 ```bash
@@ -161,7 +164,7 @@ Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leav
 saved to resume later; `--keep` leaves it open.
 
 **As a coding agent (Qwen models; Granite-H and RWKV-7 take the tools too, with less reliable calls).** Give the model tools that run on *your* machine, in a project directory, and not
-on the gateway (the gateway may be another computer, or another user's):
+inside the gateway:
 
 ```bash
 moirai-chat --model qwen3.8-27b-q4_k_m --workspace ~/my-project
@@ -189,9 +192,9 @@ Tips:
   new model.
 - Context is limited by the engine build: for Qwen it is chosen when the engine is built, from the Mac's memory and the
   precision (16K to 256K tokens; a 128 GB Mac gets 256K, see the moirae README), 16K for RWKV-7. A prompt that does not fit is refused with HTTP 400 `context_length_exceeded`.
-- While the client works, no other client can use the model: one conversation is open in the gateway at a time (the
-  gateway refuses a second one with HTTP 409 until the first is released), one generation runs at a time, and the
-  client waits and retries when the gateway is busy (HTTP 429 or 503).
+- While the client works, no other client can use the model: one conversation is open in the gateway at a time. A second
+  conversation gets the native `conversation_busy` error (HTTP 409 through the proxy), and the proxy waits/retries according
+  to its busy policy before answering HTTP 429 or 503.
 
 More: [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway) (every option, the tools, suspend and
 resume).
@@ -237,7 +240,7 @@ steps, not a Mac without the prerequisites (`make check` tells you which of thos
 | First reply takes very long | The engine is loading the weights; wait, and check the gateway's terminal for engine messages. |
 | HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `client_tools: true` (a Qwen model for `--workspace`). |
 | HTTP 400 `context_length_exceeded` | The prompt is larger than the engine build allows; start a new chat or use a larger build. |
-| HTTP 429 / 503 | Another request is generating; retry in a moment. |
+| HTTP 429 / 503 | The proxy could not use the one-at-a-time gateway yet (another conversation is generating or the busy wait ended); retry in a moment. |
 | `moirai: model ... contains a missing or non-executable command` | The configuration names an engine file that is not there. Run `~/.moirai/bin/moirai --list-models` to see which files of each model are missing, or generate the configuration again with `--discover`. |
 
 More: [moirai/README.md](moirai/README.md) (every option, MCP tools, sessions), its

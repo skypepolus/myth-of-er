@@ -94,9 +94,9 @@ install: all
 	install -m 644 $(CATALOG) "$(MOIRAI_PREFIX)/share/chat_templates.json"
 	@echo
 	@echo "Installed. Model weights come next: python3 ananke/tools/ananke_dash.py tui (Models, n), or see QUICKSTART.md."
-	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json"
-	@echo "Chat with it: $(MOIRAI_PREFIX)/bin/moirai-chat --url http://127.0.0.1:8080, or without --url when the gateway runs with --socket (add $(MOIRAI_PREFIX)/bin to your PATH to type just moirai-chat)"
-	@echo "For an OpenAI client (Chatbox), in front of a gateway that runs with --socket: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8081"
+	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json --socket"
+	@echo "Chat with it: $(MOIRAI_PREFIX)/bin/moirai-chat (native socket; add $(MOIRAI_PREFIX)/bin to your PATH to type just moirai-chat)"
+	@echo "For an OpenAI client (Chatbox), start the proxy: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8080"
 
 uninstall:
 	$(MAKE) -C moirae uninstall PREFIX="$(MOIRAE_PREFIX)"

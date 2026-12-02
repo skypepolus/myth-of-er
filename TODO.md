@@ -81,7 +81,7 @@ Priority now is general usability for end users (see "Deferred").
    atomic "tokens processed" counter to the metadata struct (as `history_epoch` was added: `struct_size` says what a reader
    may use) and store it after each chunk; the start and end offsets already give the total. The gateway reads it about
    twice a second while a request waits for its first output (it already reads `context.meta` at fixed offsets) and
-   publishes a `prefill` event on `/v1/moirai/events` (and an SSE chunk for a streaming client); `moirai-chat` and the
+   publishes a `prefill` gateway event on `events.subscribe` (the proxy may expose it as an SSE comment); `moirai-chat` and the
    dashboard show "12,288 of 31,000 tokens, about 40 s left". A compaction already reports its progress (phases, the run
    being summarized, the pieces of the summary written; `compaction_progress` events and SSE comments); what is left is
    the prefill of the new session, which it reports as "the new session reads the summary" without a count. The overhead is nothing measurable: one relaxed atomic store
@@ -116,7 +116,7 @@ Priority now is general usability for end users (see "Deferred").
 
 10. **No release yet.** Every repository's `main` holds only its initial commit; the work is on feature branches
     (ananke `feature/shared-from-moirae`, moirae `feature/use-ananke`, moirai `feature/openai-gateway`, all pushed) and on the
-    root's `develop` (179 commits ahead of `main`), and nothing is tagged. Decide the branch layout, merge, and tag a first
+    root's `develop` (192 commits ahead of `main` at the current reconciliation), and nothing is tagged. Decide the branch layout, merge, and tag a first
     release so that the root's submodule pointers name released commits.
 11. **`QUICKSTART.md` has not been followed on a clean machine** (a Mac with no Xcode tools, Python or models). `MYTH_OF_ER_HOME`
     (one directory for the whole suite, see the "Rehearsing" section of QUICKSTART.md) now lets the steps be followed on this
@@ -131,10 +131,13 @@ Priority now is general usability for end users (see "Deferred").
     (the C gateway switches without them); the TinyRoBERTa evidence verifier (C reads its `evidence_*` keys and never runs
     it); `moirai.maintenance` (inspect, stop, fork, `gc list/delete`; C has only `--gc-sessions`); the history command line
     (FTS5) and `history_mcp`; `mcp_cli`; `moirai.terminal`; process diagnostics. A small display gap: the C gateway's `--list-models` shows three of Qwen3.8's six features
-    (`compaction`, `reasoning_control` and `vision` are missing from the table; its `/v1/models` reports all six). **Decided:** the Python gateway stays in the repository,
+    (`compaction`, `reasoning_control` and `vision` are missing from the table; the proxy's `/v1/models` reports all six from the native model descriptions). **Decided:** the Python gateway stays in the repository,
     as the reference and the test oracle and for what has no C version yet; an install copies the C gateway (never the Python
     one), and a Python tool only where no C version exists (today the proxy, `moirai-chat`, `maintenance`). Each item above is
-    then ported when it is wanted, not as a condition of anything (see "Every feature is written twice").
+    then ported when it is wanted, not as a condition of anything (see "Every feature is written twice"). Also reconcile the
+    remaining native parity differences: C can send a managed `started` only after generation (Python sends it first);
+    C says `ready:false, status:"generating"` while Python says it is ready; Python counts the whole tool-result JSON toward
+    the 256 KiB limit and C counts only content; and `session.current` and metrics expose different unmanaged-turn detail.
 
 13. **A Qwen3.8 engine session's cache file once took its whole 16 GiB (or half of it) on disk; not explained, now bounded.**
     Seen in one live run that switched between two chats (and killed gateways): sessions of both gateways held 8 to 16 GiB
@@ -152,11 +155,11 @@ Priority now is general usability for end users (see "Deferred").
 
 - **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (done except the C proxy and the transcript
   filter). The gateway keeps only its native protocol (a turn in a named conversation, a stream of typed events:
-  text, reasoning, tool call, progress, end, error, plus the session, events, approvals and settings endpoints it has),
-  and a proxy would own `/v1/chat/completions`, `/v1/models`, the OpenAI message, `tool_calls`, finish and error shapes,
+  text, reasoning, tool call, progress, end, error, plus session, event, approval and metric operations),
+  and the proxy owns `/v1/chat/completions`, `/v1/models`, the OpenAI message, `tool_calls`, finish and error shapes,
   and the mapping of a client's stateless requests to managed conversations (a fingerprint of the message prefix says
-  which conversation a request continues; the gateway gets only the new part). The proxy also filters the transcript a
-  client replays, in this order of preference: send only the new tail (lossless); drop old turns by a stable rule (once
+  which conversation a request continues; the gateway gets only the new part). The remaining transcript filter would
+  trim what a client replays, in this order of preference: send only the new tail (lossless); drop old turns by a stable rule (once
   dropped, always dropped, so the text the model sees only grows at the end and the KV cache stays valid); clip stale
   bulk (old tool results to a stub, old pictures, echoed reasoning); and leave long-range summaries to the gateway's
   compaction, which sits beside the KV cache. A tool call and its result are kept or dropped together, and the proxy logs
@@ -165,13 +168,13 @@ Priority now is general usability for end users (see "Deferred").
   done: the stateless-to-managed mapping, `--stateless managed`, the default after a run against real Qwen3.8 (ROADMAP Phase 17);
   the launcher is `moirai-proxy`, installed by `make install`, and the dashboard (window, terminal `w`, `start --proxy-port`) starts and stops it beside the gateway; left: the transcript filter); move
   done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket; done: the OpenAI endpoints are removed from both gateways (they serve the socket only), the dashboard starts the proxy by default on port 8080, and `moirai-chat` has no HTTP mode;
-  left: port the proxy to C, so that the runtime stays free of Python. The native protocol would run over an
+  left: port the proxy to C, so that the runtime stays free of Python. The native protocol runs over an
   `AF_UNIX`, `SOCK_STREAM` socket between the gateway and its clients (the proxy, `moirai-chat`, the dashboard), not
   TCP and HTTP(S): framed messages in place of HTTP requests and server-sent events, a socket path with file permissions
   in place of a port, a bearer token, CORS and origin checks, and the proxy is the only place that listens on the
   network, with TLS if it is wanted. The document settles the framing (length-prefixed JSON), one exchange per connection (a close detaches; cancel is reserved until the engine can interrupt) and the event and approval streams. Costs: every OpenAI client depends on
-  the proxy, a second hop for every token with streaming and cancellation to carry across it, and most parity tests
-  would change. Do not add OpenAI-specific behaviour to the gateways: they speak only the native protocol (the C one still builds an OpenAI-shaped request inside `src/native.c`; a native-shaped core is a later refactor).
+  the proxy, a second hop for every token with streaming and cancellation to carry across it, and a different parity
+  surface. Do not add OpenAI-specific behaviour to the gateways: they speak only the native protocol (the C one still builds an OpenAI-shaped request inside `src/native.c`; a native-shaped core is a later refactor).
 
 - **A C99 chat client**, once the Python client (`moirai-chat`, installed by `make install`) is mature: the command's name
   and options would stay.
