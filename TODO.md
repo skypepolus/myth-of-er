@@ -195,13 +195,15 @@ the Python parity tests until that surface is removed.
    no-tool cases. `tests/test_proxy_c.py` covers the MVP and
    `install-proxy-python` retains the Python reference implementation. OpenAPI
    clients can therefore run with no Python process present.
-2. **C proxy parity.** Port the `--stateless managed` fingerprint/mapping
+2. **C proxy parity (done).** The C proxy has the `--stateless managed` fingerprint/mapping
    (`proxy-mapping.json`, atomically written with mode 0600), unmanaged fallback,
    busy wait/retry, OpenAI error mapping, tool calls, vision content and all
    configuration precedence. Keep Python's proxy as the test oracle and make
    `tests/test_proxy.py` run unchanged against both binaries.
-   **Acceptance:** `make test`, real Qwen3.8 streaming, restart/resume and
-   `make accept-qwen3-8` pass without Python in the OpenAI serving process.
+   **Acceptance completed:** `make test`, real Qwen3.8 streaming,
+   restart/resume, `make accept-qwen3-8` and Continue CLI pass without Python in
+   the OpenAI serving process. Python-created `proxy-mapping.json` state is
+   also continued by the C proxy.
 3. **Native C terminal client.** Port `moirai-chat` while preserving its command
    name and option interface. Do the read/conversation surface first (`--list`,
    models, new/resume/history/release, streamed turns), then reasoning, events,
