@@ -188,7 +188,7 @@ Native C launch paths use `posix_spawn`, not direct `fork`/`exec`, in the
 gateway's shared process helper, terminal chat, dashboard admin, and native
 Qwen installer. The Swift window and native TUI manage Qwen3.8 and MiniLM jobs
 through `ananke-admin` with native progress forwarding and cancellation.
-Python remains for model catalog/preflight, other model families, legacy
+Python remains for other model families, legacy
 operations, and reference/test tooling.
 The dashboard selects `ananke-aot-install` for Qwen3.8 and MiniLM when it is
 present and executable; otherwise it falls back to the Python installer.
@@ -285,7 +285,8 @@ present and executable; otherwise it falls back to the Python installer.
    settings mutations through `ananke-admin`, and Swift routes those operations
    natively as well. Conversation listing and system-prompt edits now also use
    native record locking and atomic JSON replacement in `ananke-admin`, the
-   native TUI, and Swift.
+   native TUI, and Swift. Native catalog and preflight cover the Qwen3.8 and
+   MiniLM families, including installed precisions and disk/memory checks.
    Default prompt reads and writes are also implemented in the native core;
    sandbox prompts in the full dashboard remain Python-backed. Native registry
    scanning and file/process inventory now cover named sandboxes for
