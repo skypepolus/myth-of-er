@@ -101,7 +101,7 @@ install: all
 	install -m 644 $(CATALOG) "$(MOIRAI_PREFIX)/share/chat_templates.json"
 	@echo
 	@echo "Installed. Qwen3.8 weights come next: $(MOIRAI_PREFIX)/bin/ananke-aot-install qwen3.8-27b --prefix $(MOIRAE_PREFIX) --precision q4_k_m --accept-license apache-2.0"
-	@echo "For all models and the UI, use python3 ananke/tools/ananke_dash.py tui (Models, n), or see QUICKSTART.md."
+	@echo "For the native dashboard, run $(MOIRAI_PREFIX)/bin/ananke-tui (Models n, install I), or see QUICKSTART.md."
 	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json --socket"
 	@echo "Chat with it: $(MOIRAI_PREFIX)/bin/moirai-chat (native socket; add $(MOIRAI_PREFIX)/bin to your PATH to type just moirai-chat)"
 	@echo "For an OpenAI client (Chatbox), start the proxy: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8888"

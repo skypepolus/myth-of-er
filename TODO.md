@@ -280,15 +280,15 @@ present and executable; otherwise it falls back to the Python installer.
    status, stop, prompt edits, approvals and gateway start by name without
    Python. Native start enforces the saved quota:
    it removes eligible caches, archives eligible closed conversations and
-   passes the remaining KV-cache budget to the gateway. The full TUI remains
-   Python-backed. The native TUI now performs attach/detach/forget and basic
+   passes the remaining KV-cache budget to the gateway.       The legacy TUI remains Python-backed. The installed window and launchers
+   prefer native admin/TUI operations and can run without Python. The native TUI now performs attach/detach/forget and basic
    settings mutations through `ananke-admin`, and Swift routes those operations
    natively as well. Conversation listing and system-prompt edits now also use
    native record locking and atomic JSON replacement in `ananke-admin`, the
    native TUI, and Swift. Native catalog and preflight cover the Qwen3.8 and
    MiniLM families, including installed precisions and disk/memory checks.
    Default prompt reads and writes are also implemented in the native core;
-   sandbox prompts in the full dashboard remain Python-backed. Native registry
+   sandbox prompts in the legacy dashboard remain Python-backed. Native registry
    scanning and file/process inventory now cover named sandboxes for
    `ananke-admin` and the native TUI. The Swift window still uses Python for
    complete status/process listings until that frontend is routed to the

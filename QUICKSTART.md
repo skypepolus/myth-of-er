@@ -42,7 +42,7 @@ checkpoint is read by range requests rather than stored in full; MiniLM's checkp
 Open the dashboard in the terminal, or as a window:
 
 ```bash
-python3 ananke/tools/ananke_dash.py tui                      # in the terminal
+~/.moirai/bin/ananke-tui                                     # native terminal dashboard
 make install-app                                             # or build the window into ~/Applications and open it
 ```
 
