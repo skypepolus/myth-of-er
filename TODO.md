@@ -213,14 +213,17 @@ the Python parity tests until that surface is removed.
    need dedicated security tests. The Python client remains installable with
    `make install-client-python`. **Acceptance completed for the MVP:** basic
    local chat and resume run as a C executable with no Python process.
-4. **Native Swift/dashboard management path.** The Swift app currently runs
-   `ananke_dash.py` for every operation. Move serving-time management to Swift
-   and/or a small C management daemon: process discovery, settings, gateway
-   start/stop, conversation listing, events and approvals. Keep Python
+4. **Native Swift/dashboard management path (MVP done for the default installation).** The installed
+   `ananke-admin` C helper now handles the serving-time status/process/settings
+   and gateway/proxy start-stop/log commands. The Swift app routes those commands
+   to it, while tool events, conversation listing and approval list/answer use
+   the gateway's native socket directly. Keep Python
    installation, conversion and archival tooling behind explicit operator
-   commands. **Acceptance:** the window can start, observe and stop the C
+   commands.    **Acceptance MVP:** the window can start, observe and stop the C
    gateway/C proxy, view conversations and answer approvals without spawning
-   Python.
+   Python during the basic serving path. `ananke-admin status/processes` and
+   native live start-stop have been exercised with only C gateway/proxy/admin
+   processes; the Swift app builds against the native path.
 5. **Python-free installation tooling (optional, last).** Decide whether this
    is required for the product or whether Python remains an installer-only
    dependency. If required, replace the model catalog/download stream, license

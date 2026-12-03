@@ -38,9 +38,9 @@ endif
 CATALOG = ananke/chat_templates.json
 APPDIR ?= $(CURDIR)/build
 
-.PHONY: all engines gateway check install upgrade uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
+.PHONY: all engines gateway ananke-admin check install upgrade uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
 
-all: engines gateway
+all: engines gateway ananke-admin
 
 help:
 	@echo "make               build the engines ($(ENGINES)) and the gateway"
@@ -69,6 +69,10 @@ engines: check
 
 gateway: check
 	$(MAKE) -C moirai all CC="$(CC)"
+	$(MAKE) -C ananke all CC="$(CC)"
+
+ananke-admin:
+	$(MAKE) -C ananke build/ananke-admin CC="$(CC)"
 
 # Builds, then copies. The engines are installed with everything else built in moirae/build (moirae's own install), so
 # an engine built earlier by hand is installed too.
@@ -90,6 +94,7 @@ install: all
 	@case "$(MOIRAI_PREFIX)" in /*) ;; *) echo "MOIRAI_PATH $(MOIRAI_PREFIX) is not an absolute path"; exit 1;; esac
 	$(MAKE) -C moirae install PREFIX="$(MOIRAE_PREFIX)"
 	$(MAKE) -C moirai install PREFIX="$(MOIRAI_PREFIX)"
+	$(MAKE) -C ananke install PREFIX="$(MOIRAI_PREFIX)" CC="$(CC)"
 	@# The dashboard's installer looks for the quantizer here, and the gateway for its chat templates.
 	@if test -x moirae/build/moirae_quantize; then install -m 755 moirae/build/moirae_quantize "$(MOIRAE_PREFIX)/bin/moirae_quantize" && echo "installed $(MOIRAE_PREFIX)/bin/moirae_quantize"; fi
 	@mkdir -p "$(MOIRAI_PREFIX)/share"
@@ -117,6 +122,7 @@ uninstall:
 	$(MAKE) -C moirae uninstall PREFIX="$(MOIRAE_PREFIX)"
 	rm -f "$(MOIRAE_PREFIX)/bin/moirae_quantize"
 	$(MAKE) -C moirai uninstall PREFIX="$(MOIRAI_PREFIX)"
+	$(MAKE) -C ananke uninstall PREFIX="$(MOIRAI_PREFIX)"
 	rm -f "$(MOIRAI_PREFIX)/share/chat_templates.json"
 	-rmdir "$(MOIRAI_PREFIX)/share" 2>/dev/null
 
