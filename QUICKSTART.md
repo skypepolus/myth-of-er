@@ -23,7 +23,8 @@ make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PAT
 
 `make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
 from any directory, and the chat client as the command `~/.moirai/bin/moirai-chat` (see section 5; add `~/.moirai/bin`
-to your `PATH` to type just `moirai-chat`). Other models have their own engine targets (`make ENGINES=granite_all`, or see
+to your `PATH` to type just `moirai-chat`). It also installs `~/.moirai/bin/ananke-aot-install`, which installs
+Qwen3.8 and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
 `moirae/README.md`); `make help` lists everything, including `make app` for the dashboard window.
 
 For a later in-place update, use `make upgrade` with the same `MYTH_OF_ER_HOME`, `MOIRAE_PATH` or `MOIRAI_PATH` values.
@@ -33,8 +34,9 @@ still works as a permissive overlay and only warns if a gateway is running.
 
 ## 2. Download a model with the dashboard
 
-The dashboard (`ananke/tools/ananke_dash.py`) streams a model's weights from Hugging Face into `~/.moirae`, converting
-them as they arrive, so the 52 GiB checkpoint is never stored. Open it in the terminal, or as a window:
+The dashboard (`ananke/tools/ananke_dash.py`) manages model installation into `~/.moirae`. Qwen3.8's 52 GiB
+checkpoint is read by range requests rather than stored in full; MiniLM's checkpoint is downloaded before conversion.
+Open the dashboard in the terminal, or as a window:
 
 ```bash
 python3 ananke/tools/ananke_dash.py tui                      # in the terminal
@@ -45,7 +47,7 @@ make install-app                                             # or build the wind
 **qwen3.8-27b**. The sheet offers the precisions to make (**Q4_K_M** needs about 21 GiB of memory, so a 32 GiB Mac runs
 it comfortably and a 24 GiB one only just; FP16 needs about 56 GiB), links to the model's license, which you accept with
 the switch, and a **This Mac** box that checks your free disk space and memory before anything is downloaded. Install
-is disabled when the disk cannot take it. A bar shows the progress, and Cancel removes the partly written files. The
+is disabled when the disk cannot take it. A bar shows the progress, and Cancel requests that the installer stop. The
 download takes as long as your connection does (about 36 minutes at 25 MB/s).
 
 Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want history search: with it, a managed
@@ -56,13 +58,25 @@ conversation record, compaction and memory.
 **In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks (and
 offers MiniLM).
 
-**From the command line** (the same thing, with no screen):
+**From the native command line** (Qwen3.8 and MiniLM download/conversion without Python):
+
+```bash
+~/.moirai/bin/ananke-aot-install qwen3.8-27b --prefix ~/.moirae \
+  --precision q4_k_m --accept-license apache-2.0
+~/.moirai/bin/ananke-aot-install all-MiniLM-L6-v2 --prefix ~/.moirae \
+  --accept-license apache-2.0
+```
+
+**From the dashboard command line** (lists every supported model and still handles other Python reference installers):
 
 ```bash
 python3 ananke/tools/ananke_dash.py models default           # what can be installed, and what you already have
 python3 ananke/tools/ananke_dash.py preflight default qwen3.8-27b --precision q4_k_m
 python3 ananke/tools/ananke_dash.py install default qwen3.8-27b --precision q4_k_m --accept-license apache-2.0
 ```
+
+The dashboard selects `ananke-aot-install` for Qwen3.8 and MiniLM when the executable is present, otherwise it
+falls back to the Python installer. Dashboard installation job management itself uses Python.
 
 `--accept-license` must name the model's own license (`apache-2.0` for Qwen). When the install finishes, the weights
 are in `~/.moirae/bin/qwen3.8-27b/q4_k_m/`. To try things out without touching your main installation, clone it into a
@@ -168,16 +182,16 @@ moirai-chat --list                                                      # the ne
 moirai-chat --last                                                      # go on with the newest
 ```
 
-(From a checkout without installing, `python3 -m moirai.chat ...` in the `moirai` directory runs the full Python reference
-client. The installed `moirai-chat` is native and currently covers basic chat, list/resume/history/title and reasoning;
-workspace tools, events and approvals remain Python-client features until their port.)
+(From a checkout without installing, `python3 -m moirai.chat ...` in the `moirai` directory runs the Python reference
+client. The installed native client also supports workspace tools and terminal or gateway approvals; the reference
+client has additional interactive commands and event handling.)
 
 The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or under
 `$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). There is no HTTP mode: a chat from another machine is an
 OpenAI client of the proxy. Type a message and press
 Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
 `--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
-`/file`, `/paste`, `/tools`, `/quit` and more. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
+`/tools` and `/quit`. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
 saved to resume later; `--keep` leaves it open.
 
 **As a coding agent (Qwen models; Granite-H and RWKV-7 take the tools too, with less reliable calls).** Give the model tools that run on *your* machine, in a project directory, and not
@@ -191,13 +205,13 @@ The model can then read files, search them, edit them and run commands, such as 
 by itself; **before an edit it shows you the change, and before a command it shows the command, and asks**: `y` (this
 once), `n`, or `a` (always for that tool in this session). For a command there is also `s`, which approves it and has the
 gateway stop the model while the command runs, to free its memory for a long build or test run; the next message starts
-it again. Files outside the project directory are out of reach (a command is a shell command with your rights, which is
+it again. The session-wide `a` choice applies in terminal approval mode. Files outside the project directory are out of reach (a command is a shell command with your rights, which is
 why it is approved by you). Useful options:
 
 - `--read-only`: no edits and no commands.
 - `--approvals gateway` (or `both`): let the dashboard answer the questions too (Tools tab of the window, or
   `ananke/tools/ananke_dash.py approvals default`), also for a client with no terminal.
-- `--yes`: approve everything without asking (only for a directory you can afford to lose changes in).
+- `--yes`: approve terminal-mode tool requests without asking (only for a directory you can afford to lose changes in).
 - `--suspend auto|ask|never`: what to do when the model itself asks to be stopped while a long command runs (the default,
   `auto`, only when the Mac's memory is short).
 
@@ -262,5 +276,5 @@ steps, not a Mac without the prerequisites (`make check` tells you which of thos
 
 More: [moirai/README.md](moirai/README.md) (every option, MCP tools, sessions), its
 [chat client](moirai/README.md#chat-client-for-a-running-gateway) and [Qwen tool calls](moirai/README.md#qwen-tool-calls)
-sections, [Continue CLI](moirai/README.md#continue-cli-tool-compatibility) if you prefer that agent, and
+sections, [Continue CLI setup](CONTINUE.md) if you prefer that agent, and
 [ananke/docs/DASHBOARD.md](ananke/docs/DASHBOARD.md) for the dashboard that installs models and manages sandboxes.

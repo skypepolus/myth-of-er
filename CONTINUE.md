@@ -1,0 +1,91 @@
+# Continue CLI with Moirai
+
+Continue CLI (`cn`) connects to Moirai through the OpenAI-compatible proxy,
+not directly to the gateway's Unix socket:
+
+```text
+cn -> HTTP proxy -> Unix socket -> Moirai gateway -> Moirae
+```
+
+## 1. Start the gateway and proxy
+
+Build and install the suite and a model first; see [QUICKSTART.md](QUICKSTART.md).
+In the dashboard, select **default**, open **Settings**, and start the gateway
+with the OpenAI proxy enabled. The default proxy address is
+`http://127.0.0.1:8888/v1`. Alternatively, from this checkout:
+
+```bash
+python3 ananke/tools/ananke_dash.py start default --proxy-port 8888
+```
+
+Check the proxy and discover the exact installed model IDs:
+
+```bash
+curl -s http://127.0.0.1:8888/health
+curl -s http://127.0.0.1:8888/v1/models
+```
+
+Choose a model with `"client_tools": true` for Continue's tools. If the proxy
+uses another port, substitute it in both the commands and configuration below.
+The dashboard also shows the proxy URL and gateway log.
+
+## 2. Configure Continue
+
+Install Continue CLI if needed, and confirm `cn --version` works. Version
+1.5.47 was used in the repository's live tests. Create a separate file such as
+`~/.continue/moirai.yaml` rather than overwriting your existing configuration:
+
+```yaml
+name: Moirai
+version: 1.0.0
+schema: v1
+models:
+  - name: Moirai local
+    provider: openai
+    model: qwen3.8-27b-q4_k_m
+    apiBase: http://127.0.0.1:8888/v1
+    apiKey: not-needed
+    capabilities:
+      - tool_use
+    roles:
+      - chat
+```
+
+Replace `model` with an exact ID from `/v1/models`. The placeholder API key
+is sufficient for the default unauthenticated local proxy; if you configured
+proxy authentication, use its actual token instead and keep it private.
+
+## 3. Run in a workspace
+
+From the project directory you want Continue to inspect:
+
+```bash
+cn --config ~/.continue/moirai.yaml --readonly
+```
+
+For a reproducible read-only check, in a directory containing `README.md`:
+
+```bash
+cn --config ~/.continue/moirai.yaml --readonly --allow Read -p \
+  "Use the Read tool to read README.md and report its first heading. Do not modify files."
+```
+
+Continue executes its own tools locally and sends their results back through
+the proxy; the gateway does not execute those client-owned tools. Start with
+read-only mode and review Continue's permissions before permitting edits or
+commands. The repository has live read-only `Read` round-trip evidence for
+Continue CLI 1.5.47 with Granite-H and RWKV-7 FP16; Continue write and terminal
+actions are not established by those tests.
+
+## Troubleshooting
+
+- **Connection refused:** verify the proxy is enabled and the port matches;
+  the gateway's Unix socket is not an HTTP endpoint.
+- **Unknown model:** copy an ID from `/v1/models` into the YAML file.
+- **Tools rejected:** select a model advertising `client_tools: true`.
+- **Slow first reply:** the model is loaded on the first request.
+- **Context limit or busy errors:** shorten the conversation or retry after the
+  other request finishes. Only one generation runs at a time.
+
+More details: [Moirai's Continue compatibility notes](moirai/README.md#continue-cli-tool-compatibility)
+and [dashboard guide](ananke/docs/DASHBOARD.md).

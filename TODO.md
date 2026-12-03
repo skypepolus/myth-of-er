@@ -121,19 +121,20 @@ Priority now is general usability for end users (see "Deferred").
 11. **`QUICKSTART.md` has not been followed on a clean machine** (a Mac with no Xcode tools, Python or models). `MYTH_OF_ER_HOME`
     (one directory for the whole suite, see the "Rehearsing" section of QUICKSTART.md) now lets the steps be followed on this
     Mac and account without touching the real trees: `make install`, a real MiniLM download through the dashboard, a
-    dashboard-started gateway and `moirai-chat` ran that way (the Qwen weights linked, not downloaded: 16 GiB). Not rehearsed:
-    the Qwen3.8 download itself, the window (`make install-app`), the Chatbox steps, and a Mac without the prerequisites
+    dashboard-started gateway and `moirai-chat` ran that way. A subsequent isolated installation downloaded Qwen3.8
+    and passed `make accept-qwen3-8`. Still not rehearsed on a clean machine: the Chatbox steps and a Mac without the prerequisites
     (a variable cannot stand in for those; `make check` reports them).
 
 12. **What only the Python gateway has** (the list `moirai/ROADMAP.md`, Phase 17, keeps; decide for each whether the C gateway
-    gets it, or it stays a Python tool or is dropped): the OpenAI proxy (planned for C); `transfer` for
+    gets it, or it stays a Python tool or is dropped): `transfer` for
     Mamba and RWKV-7 conversations, and the replay-style and tool-event checks when a managed conversation switches model
     (the C gateway switches without them); the TinyRoBERTa evidence verifier (C reads its `evidence_*` keys and never runs
     it); `moirai.maintenance` (inspect, stop, fork, `gc list/delete`; C has only `--gc-sessions`); the history command line
     (FTS5) and `history_mcp`; `mcp_cli`; `moirai.terminal`; process diagnostics. A small display gap: the C gateway's `--list-models` shows three of Qwen3.8's six features
     (`compaction`, `reasoning_control` and `vision` are missing from the table; the proxy's `/v1/models` reports all six from the native model descriptions). **Decided:** the Python gateway stays in the repository,
     as the reference and the test oracle and for what has no C version yet; an install copies the C gateway (never the Python
-    one), and a Python tool only where no C version exists (today the proxy, `moirai-chat`, `maintenance`). Each item above is
+    one), and a Python tool only where no C version exists (for example `maintenance`). The proxy and `moirai-chat` now
+    have installed C implementations. Each remaining item above is
     then ported when it is wanted, not as a condition of anything (see "Every feature is written twice"). Also reconcile the
     remaining native parity differences: C can send a managed `started` only after generation (Python sends it first);
     C says `ready:false, status:"generating"` while Python says it is ready; Python counts the whole tool-result JSON toward
@@ -153,7 +154,7 @@ Priority now is general usability for end users (see "Deferred").
 
 ## Later
 
-- **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (done except the C proxy and the transcript
+- **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (done except the transcript
   filter). The gateway keeps only its native protocol (a turn in a named conversation, a stream of typed events:
   text, reasoning, tool call, progress, end, error, plus session, event, approval and metric operations),
   and the proxy owns `/v1/chat/completions`, `/v1/models`, the OpenAI message, `tool_calls`, finish and error shapes,
@@ -168,7 +169,7 @@ Priority now is general usability for end users (see "Deferred").
   done: the stateless-to-managed mapping, `--stateless managed`, the default after a run against real Qwen3.8 (ROADMAP Phase 17);
   the launcher is `moirai-proxy`, installed by `make install`, and the dashboard (window, terminal `w`, `start --proxy-port`) starts and stops it beside the gateway; left: the transcript filter); move
   done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket; done: the OpenAI endpoints are removed from both gateways (they serve the socket only), the dashboard starts the proxy by default on port 8888, and `moirai-chat` has no HTTP mode;
-  left: port the proxy to C, so that the runtime stays free of Python. The native protocol runs over an
+  done: the installed proxy is C, including managed transcript mapping. The native protocol runs over an
   `AF_UNIX`, `SOCK_STREAM` socket between the gateway and its clients (the proxy, `moirai-chat`, the dashboard), not
   TCP and HTTP(S): framed messages in place of HTTP requests and server-sent events, a socket path with file permissions
   in place of a port, a bearer token, CORS and origin checks, and the proxy is the only place that listens on the
@@ -183,6 +184,12 @@ port. “Runtime” means processes serving a user after models are installed; m
 installation and conversion remain tooling until the final, separately tracked
 milestone. Land each milestone behind an independently usable binary and retain
 the Python parity tests until that surface is removed.
+Native C launch paths use `posix_spawn`, not direct `fork`/`exec`, in the
+gateway's shared process helper, terminal chat, dashboard admin, and native
+Qwen installer. Python remains in dashboard installation job management and
+other legacy operations as well as reference and test tooling.
+The dashboard selects `ananke-aot-install` for Qwen3.8 and MiniLM when it is
+present and executable; otherwise it falls back to the Python installer.
 
 1. **C OpenAI proxy MVP (done).** `build/moirai-proxy` is a C99 binary with the native Unix
    socket client, bounded HTTP request parsing, config selection, auth/CORS and
@@ -207,8 +214,7 @@ the Python parity tests until that surface is removed.
 3. **Native C terminal client (MVP done).** The installed `moirai-chat` preserves
    its command name and basic option interface for `--list`, models,
    new/resume/last/history/release, titles and streamed turns with reasoning.
-   Left: events, approvals and client-owned workspace tools. The workspace
-   phase is separate
+   The workspace phase was separate
    because path confinement, edit diffs, process control and signal handling
    need dedicated security tests. The Python client remains installable with
    `make install-client-python`. **Acceptance completed for the MVP:** basic
@@ -233,12 +239,49 @@ the Python parity tests until that surface is removed.
    Python during the basic serving path. `ananke-admin status/processes` and
    native live start-stop have been exercised with only C gateway/proxy/admin
    processes; the Swift app builds against the native path.
-5. **Python-free installation tooling (optional, last).** Decide whether this
-   is required for the product or whether Python remains an installer-only
-   dependency. If required, replace the model catalog/download stream, license
-   flow, tokenizer/config JSON, `safetensors` conversion and quantization tools
-   in native code. **Acceptance:** fresh Qwen3.8 download, AOT conversion,
-   Q4_K_M quantization and installation work on a machine with no Python.
+5. **Python-free Qwen3.8 installation tooling (done).**
+   `ananke-aot-install` is a C99 installer with pinned-revision Hub manifest
+   resolution, HTTPS range streaming, resumable metadata downloads, SHA-256
+   checks where hashes are available, native Safetensors text/vision conversion, native tokenizer/vocabulary
+   generation, atomic outputs, and native `moirae_quantize` orchestration. The
+   dashboard selects it for Qwen3.8 when available; Python remains the installer for
+   Qwen3.5 and other model families. The C text and vision converters match
+   their Python oracles byte-for-byte. The native pinned vocabulary matches the
+   Python 3.9 converter (Unicode 13), but its tokenizer tables differ from the
+   Python 3.12 converter (Unicode 15); assess and update the static tables for
+   newer Unicode characters. **Acceptance completed:** a full 52 GiB download
+   into an empty prefix completed with the C installer and native quantizer, no
+   Python process. FP16, vision and Q4_K_M match the existing installation.
+   A Q4-only install removes its
+   temporary FP16 file and publishes a valid manifest.
+   The Hub-reported hashes of streamed shards are recorded separately; range
+   reads do not verify each whole shard's SHA-256.
+
+6. **Native installer hardening.**
+   `ananke-aot-install all-MiniLM-L6-v2` downloads the pinned checkpoint and
+   converts it to FP32 AOT in C. A fresh download produced output matching the
+   Python converter byte-for-byte. Both native installers lock per model and
+   publish their manifests last; MiniLM validates tensor shapes, output and
+   runtime metadata hashes, and Qwen validates AOT structure and recorded
+   sizes and SHA-256 hashes. MiniLM no-op, metadata recovery, manifest failure
+   and cancellation have been exercised. A legacy Qwen manifest without hashes
+   is upgraded by baselining existing structurally valid files, not by verifying
+   them against an independent source. A fresh full streamed FP16 and Q4_K_M
+   install completed; all four recorded output hashes were independently
+   checked. The vocabulary Unicode-version difference is noted in item 5.
+
+7. **Shared native dashboard core and Python-free TUI.** The current curses
+   TUI calls the Python dashboard API; the Swift window uses `ananke-admin` for
+   selected operations and Python for others. Share management logic between
+   them: first route equivalent TUI operations through the C admin with parity
+   tests, then extract a reusable C API where direct Swift and native TUI calls
+   are useful. Extend the native core beyond the default installation to cover
+   sandbox management, settings, conversations, approvals, install jobs and
+   archival operations without losing existing behavior. Replace the Python
+   curses frontend with a native TUI. Acceptance: both dashboards exercise the
+   same native management logic, and the TUI and its supported operations run
+   without starting Python; preserve explicit errors for unavailable features
+   and test progress, cancellation and simultaneous approvals.
 
 Before a Python-free runtime is declared complete, align the remaining
 Python/C native differences that a C proxy would otherwise expose: C may send a
@@ -305,7 +348,8 @@ These come from earlier notes and may be stale; check before starting any.
 
 - Q8_0 weights for Qwen3.8 and Qwen3.5 (the catalog lists them; no weights have been built, `--list-models` says `missing qwen3_5_weights_aot.bin`).
 - A live replay test of a Qwen3.5 conversation.
-- A full-size streamed install of the 54 GB Qwen3.8 checkpoint through the dashboard.
+- Repeat the full-size streamed Qwen3.8 install through the dashboard after installer changes; it was previously
+  completed on the development machine.
 - A flash-attention rewrite of the Qwen3.8 engine: the prefill attention is already a flash-style kernel on the matrix units
   (`q35_attention_flash_<HD>`, moirae commit `f4bf2eb`); whether the decode attention needs the same has not been checked.
 - A possible inconsistency in how a `</think>` marker is validated when a conversation is replayed.
