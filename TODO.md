@@ -272,7 +272,13 @@ present and executable; otherwise it falls back to the Python installer.
 
 7. **Shared native dashboard core and Python-free TUI.** The current curses
    TUI calls the Python dashboard API; the Swift window uses `ananke-admin` for
-   selected operations and Python for others. Share management logic between
+   selected operations and Python for others. Approval listing and decisions
+   now share a C core through `ananke-admin` in both frontends, with a Python
+   fallback when the native binary is unavailable. An experimental native
+   approval view links the core directly; the full TUI is still Python-backed.
+   Default prompt reads and writes are also implemented in the native core;
+   sandbox prompts and other settings remain Python-backed.
+   Share the remaining management logic between
    them: first route equivalent TUI operations through the C admin with parity
    tests, then extract a reusable C API where direct Swift and native TUI calls
    are useful. Extend the native core beyond the default installation to cover
