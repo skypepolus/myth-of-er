@@ -186,8 +186,10 @@ milestone. Land each milestone behind an independently usable binary and retain
 the Python parity tests until that surface is removed.
 Native C launch paths use `posix_spawn`, not direct `fork`/`exec`, in the
 gateway's shared process helper, terminal chat, dashboard admin, and native
-Qwen installer. Python remains in dashboard installation job management and
-other legacy operations as well as reference and test tooling.
+Qwen installer. The Swift window and native TUI manage Qwen3.8 and MiniLM jobs
+through `ananke-admin` with native progress forwarding and cancellation.
+Python remains for model catalog/preflight, other model families, legacy
+operations, and reference/test tooling.
 The dashboard selects `ananke-aot-install` for Qwen3.8 and MiniLM when it is
 present and executable; otherwise it falls back to the Python installer.
 

@@ -78,8 +78,9 @@ python3 ananke/tools/ananke_dash.py preflight default qwen3.8-27b --precision q4
 python3 ananke/tools/ananke_dash.py install default qwen3.8-27b --precision q4_k_m --accept-license apache-2.0
 ```
 
-The dashboard selects `ananke-aot-install` for Qwen3.8 and MiniLM when the executable is present, otherwise it
-falls back to the Python installer. Dashboard installation job management itself uses Python.
+The dashboard selects `ananke-aot-install` for Qwen3.8 and MiniLM when the executable is present, and `ananke-admin`
+manages its progress and cancellation natively for the Swift window and native TUI. The full Python dashboard remains
+the fallback for other models and for installations without the native admin.
 
 `--accept-license` must name the model's own license (`apache-2.0` for Qwen). When the install finishes, the weights
 are in `~/.moirae/bin/qwen3.8-27b/q4_k_m/`. To try things out without touching your main installation, clone it into a
