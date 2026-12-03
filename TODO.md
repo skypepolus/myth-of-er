@@ -229,16 +229,15 @@ present and executable; otherwise it falls back to the Python installer.
    native approval stream and terminal input together; whichever reaches
    `approval.decide` first wins.
 4. **Native Swift/dashboard management path (MVP done for the default installation).** The installed
-   `ananke-admin` C helper now handles the serving-time status/process/settings
-   and gateway/proxy start-stop/log commands. The Swift app routes those commands
-   to it, while tool events, conversation listing and approval list/answer use
-   the gateway's native socket directly. Keep Python
-   installation, conversion and archival tooling behind explicit operator
-   commands.    **Acceptance MVP:** the window can start, observe and stop the C
-   gateway/C proxy, view conversations and answer approvals without spawning
-   Python during the basic serving path. `ananke-admin status/processes` and
-   native live start-stop have been exercised with only C gateway/proxy/admin
-   processes; the Swift app builds against the native path.
+   `ananke-admin` C helper handles the default installation's settings and
+   gateway/proxy start-stop/log commands. The Swift app routes those commands,
+   default prompt writes and approvals to native code; it still starts Python
+   for complete status/process listings and conversations, and for sandbox,
+   installation, conversion and archival operations. Keep those remaining
+   Python paths behind explicit operator commands. **Acceptance MVP:** native
+   start, stop, prompt and approval paths have been exercised with only the C
+   gateway/proxy/admin processes needed by those operations; the Swift app
+   builds against the native path.
 5. **Python-free Qwen3.8 installation tooling (done).**
    `ananke-aot-install` is a C99 installer with pinned-revision Hub manifest
    resolution, HTTPS range streaming, resumable metadata downloads, SHA-256
@@ -274,8 +273,12 @@ present and executable; otherwise it falls back to the Python installer.
    TUI calls the Python dashboard API; the Swift window uses `ananke-admin` for
    selected operations and Python for others. Approval listing and decisions
    now share a C core through `ananke-admin` in both frontends, with a Python
-   fallback when the native binary is unavailable. An experimental native
-   approval view links the core directly; the full TUI is still Python-backed.
+   fallback when the native binary is unavailable. An experimental native TUI
+   supports default-installation status, stop, prompt edits and approvals,
+   and gateway start without Python. Native start enforces the saved quota:
+   it removes eligible caches, archives eligible closed conversations and
+   passes the remaining KV-cache budget to the gateway. The full TUI remains
+   Python-backed.
    Default prompt reads and writes are also implemented in the native core;
    sandbox prompts and other settings remain Python-backed. The Swift window
    uses Python for complete status/process listings and sandbox operations
