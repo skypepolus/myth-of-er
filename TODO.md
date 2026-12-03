@@ -281,7 +281,9 @@ present and executable; otherwise it falls back to the Python installer.
    passes the remaining KV-cache budget to the gateway. The full TUI remains
    Python-backed. The native TUI now performs attach/detach/forget and basic
    settings mutations through `ananke-admin`, and Swift routes those operations
-   natively as well.
+   natively as well. Conversation listing and system-prompt edits now also use
+   native record locking and atomic JSON replacement in `ananke-admin`, the
+   native TUI, and Swift.
    Default prompt reads and writes are also implemented in the native core;
    sandbox prompts in the full dashboard remain Python-backed. Native registry
    scanning and file/process inventory now cover named sandboxes for
@@ -292,7 +294,7 @@ present and executable; otherwise it falls back to the Python installer.
    them: first route equivalent TUI operations through the C admin with parity
    tests, then extract a reusable C API where direct Swift and native TUI calls
    are useful. Extend the native core beyond the default installation to cover
-   remaining settings, conversations, approvals, install jobs and
+   remaining settings, approvals, install jobs and
    archival operations without losing existing behavior. Replace the Python
    curses frontend with a native TUI. Acceptance: both dashboards exercise the
    same native management logic, and the TUI and its supported operations run
