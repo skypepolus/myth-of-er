@@ -274,17 +274,18 @@ present and executable; otherwise it falls back to the Python installer.
    selected operations and Python for others. Approval listing and decisions
    now share a C core through `ananke-admin` in both frontends, with a Python
    fallback when the native binary is unavailable. An experimental native TUI
-   supports default-installation status, stop, prompt edits and approvals,
-   and gateway start without Python. Native start enforces the saved quota:
+   lists the default installation and registered sandboxes, and supports
+   status, stop, prompt edits, approvals and gateway start by name without
+   Python. Native start enforces the saved quota:
    it removes eligible caches, archives eligible closed conversations and
    passes the remaining KV-cache budget to the gateway. The full TUI remains
    Python-backed.
    Default prompt reads and writes are also implemented in the native core;
-   sandbox prompts and other settings remain Python-backed. The Swift window
-   uses Python for complete status/process listings and sandbox operations
-   until native registry and inventory parity is complete. A native reader
-   for canonical flat sandbox registrations is experimental and not yet
-   connected to the frontends.
+   sandbox prompts and other settings remain Python-backed. Native registry
+   scanning and file/process inventory now cover named sandboxes for
+   `ananke-admin` and the native TUI. The Swift window still uses Python for
+   complete status/process listings until that frontend is routed to the
+   native parity path.
    Share the remaining management logic between
    them: first route equivalent TUI operations through the C admin with parity
    tests, then extract a reusable C API where direct Swift and native TUI calls

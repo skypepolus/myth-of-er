@@ -26,8 +26,8 @@ from any directory, and the chat client as the command `~/.moirai/bin/moirai-cha
 to your `PATH` to type just `moirai-chat`). It also installs `~/.moirai/bin/ananke-aot-install`, which installs
 Qwen3.8 and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
 `moirae/README.md`); `make help` lists everything, including `make app` for the dashboard window. The installation
-also includes experimental `ananke-tui` and `ananke-approvals` views. `ananke-tui` covers only the default
-installation and is not a replacement for the full Python dashboard; see
+also includes experimental `ananke-tui` and `ananke-approvals` views. `ananke-tui` lists registered sandboxes and
+supports its native serving operations by name, but is not a replacement for the full Python dashboard; see
 [`ananke/docs/DASHBOARD.md`](ananke/docs/DASHBOARD.md) for its exact limits.
 
 For a later in-place update, use `make upgrade` with the same `MYTH_OF_ER_HOME`, `MOIRAE_PATH` or `MOIRAI_PATH` values.
