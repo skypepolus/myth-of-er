@@ -277,7 +277,11 @@ present and executable; otherwise it falls back to the Python installer.
    fallback when the native binary is unavailable. An experimental native
    approval view links the core directly; the full TUI is still Python-backed.
    Default prompt reads and writes are also implemented in the native core;
-   sandbox prompts and other settings remain Python-backed.
+   sandbox prompts and other settings remain Python-backed. The Swift window
+   uses Python for complete status/process listings and sandbox operations
+   until native registry and inventory parity is complete. A native reader
+   for canonical flat sandbox registrations is experimental and not yet
+   connected to the frontends.
    Share the remaining management logic between
    them: first route equivalent TUI operations through the C admin with parity
    tests, then extract a reusable C API where direct Swift and native TUI calls
