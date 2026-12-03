@@ -297,8 +297,8 @@ present and executable; otherwise it falls back to the Python installer.
    them: first route equivalent TUI operations through the C admin with parity
    tests, then extract a reusable C API where direct Swift and native TUI calls
    are useful. Extend the native core beyond the default installation to cover
-   remaining settings, approvals, install jobs and
-   archival operations without losing existing behavior. Replace the Python
+   remaining settings and approvals, plus complete cross-device transfer hardening,
+   without losing existing behavior. Replace the Python
    curses frontend with a native TUI. Acceptance: both dashboards exercise the
    same native management logic, and the TUI and its supported operations run
    without starting Python; preserve explicit errors for unavailable features
