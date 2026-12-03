@@ -218,9 +218,10 @@ the Python parity tests until that surface is removed.
    descriptor-relative atomic `edit_file`; process-group `run_command` with
    timeout/output bounds; terminal or gateway approval; and suspend-before-long-
    command support. The client round-trips tool results through native
-   `tool_results` frames. Medium-term work remains: simultaneous terminal and
-   dashboard approval, diff-rich/escape-safe terminal rendering, and broader
-   live policy coverage.
+   `tool_results` frames. Approval rendering is control-character-safe and
+   edits include a bounded unified-style diff. `--approvals both` waits on the
+   native approval stream and terminal input together; whichever reaches
+   `approval.decide` first wins.
 4. **Native Swift/dashboard management path (MVP done for the default installation).** The installed
    `ananke-admin` C helper now handles the serving-time status/process/settings
    and gateway/proxy start-stop/log commands. The Swift app routes those commands
