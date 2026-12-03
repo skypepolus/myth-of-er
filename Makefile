@@ -60,9 +60,8 @@ check:
 	@sysctl -n hw.optional.arm64 2>/dev/null | grep -qv '^0$$' || { echo "this needs an Apple silicon Mac"; exit 1; }
 	@xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { echo "Xcode command line tools are missing: xcode-select --install"; exit 1; }
 	@xcrun --sdk macosx metal --version >/dev/null 2>&1 || { echo "the Metal compiler is missing: install Xcode (the command line tools alone lack it) and run xcodebuild -downloadComponent MetalToolchain"; exit 1; }
-	@$(PYTHON) -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "$(PYTHON) is older than Python 3.9"; exit 1; }
 	@echo '#include <sqlite3.h>' | $(CC) -E -x c - -o /dev/null 2>/dev/null || { echo "sqlite3.h was not found by $(CC)"; exit 1; }
-	@echo "tools found: $$(xcrun --sdk macosx clang --version | head -1), $$($(PYTHON) --version)"
+	@echo "tools found: $$(xcrun --sdk macosx clang --version | head -1)"
 
 engines: check
 	$(MAKE) -C moirae $(ENGINES)
@@ -83,7 +82,7 @@ warn-running-gateway:
 	@pids=`pgrep -f '[m]oirai .*--config|-m [m]oirai ' 2>/dev/null | tr '\n' ' '`; \
 	if test -n "$$pids"; then \
 		echo "warning: a gateway is running (pid $$pids). Installing replaces the programs it starts engines from;"; \
-		echo "         stop it first (python3 ananke/tools/ananke_dash.py stop NAME) and start it again afterwards."; \
+		echo "         stop it first (ANANKE_HOME=\"$(SUITE_HOME)/.ananke\" ananke/build/ananke-admin stop NAME) and start it again afterwards."; \
 	fi
 
 install: all
@@ -114,7 +113,7 @@ upgrade:
 	@pids=`pgrep -f '[m]oirai .*--config|-m [m]oirai ' 2>/dev/null | tr '\n' ' '`; \
 	if test -n "$$pids"; then \
 		echo "upgrade refused: a gateway is running (pid $$pids)"; \
-		echo "stop it first (python3 ananke/tools/ananke_dash.py stop NAME), then run make upgrade again"; \
+		echo "stop it first ($(MOIRAI_PREFIX)/bin/ananke-admin stop NAME), then run make upgrade again"; \
 		exit 1; \
 	fi
 	@$(MAKE) --no-print-directory install

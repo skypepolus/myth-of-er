@@ -75,7 +75,13 @@ Already cloned without submodules:
 git submodule update --init --recursive
 ```
 
-Requirements: Apple silicon Mac (see "Supported machines" above), macOS with Xcode command line tools, Python 3. Model weights and AOT files are generated into `~/.moirae`; see the moirae README for engine-specific tests, dependencies and model setup. The root `make test` does not run the engine tests, which need weights.
+Requirements: Apple silicon Mac (see "Supported machines" above), macOS with Xcode
+command line tools, and no Python runtime for `make install`, `make upgrade`, the
+native dashboard, or Qwen3.8/MiniLM native installation. Python is required for
+tests, reference tooling, and legacy model families. Model weights and AOT files
+are generated into `~/.moirae`; see the moirae README for engine-specific tests,
+dependencies and model setup. The root `make test` does not run the engine tests,
+which need weights.
 
 
 Use one repository-root Python 3.12 environment for all three components:

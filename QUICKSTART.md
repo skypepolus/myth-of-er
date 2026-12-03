@@ -5,7 +5,9 @@ This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat wi
 **moirai**, the coordinator of this repository, whose separate OpenAI proxy talks to clients and drives a **moirae**
 engine on your Mac's GPU.
 
-You need an Apple silicon Mac with Xcode command line tools and Python 3 (3.9 or later); Intel Macs are not supported, and
+You need an Apple silicon Mac with Xcode command line tools. Python is not required by `make install`, `make upgrade`,
+the native dashboard, or the native Qwen3.8/MiniLM installers; it remains required for tests, reference tooling and legacy
+model families. Intel Macs are not supported, and
 only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
 programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then connect a client (4, 5).
 For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB free while they are made) and about
@@ -16,7 +18,7 @@ For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB 
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
-make check      # optional: looks for Xcode, the Metal compiler, Python 3.9+ and sqlite3
+make check      # optional: looks for Xcode, the Metal compiler and sqlite3
 make            # the Qwen3.8 and Qwen3.5 engines, the quantizer, the MiniLM embedder and the C gateway
 make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PATH, $MOIRAI_PATH)
 ```
