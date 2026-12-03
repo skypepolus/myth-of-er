@@ -213,6 +213,14 @@ the Python parity tests until that surface is removed.
    need dedicated security tests. The Python client remains installable with
    `make install-client-python`. **Acceptance completed for the MVP:** basic
    local chat and resume run as a C executable with no Python process.
+   Client tools are now implemented in C as a separately validated phase:
+   bounded, symlink-confined `read_file`, `search` and `memory_status`; approval-gated
+   descriptor-relative atomic `edit_file`; process-group `run_command` with
+   timeout/output bounds; terminal or gateway approval; and suspend-before-long-
+   command support. The client round-trips tool results through native
+   `tool_results` frames. Medium-term work remains: simultaneous terminal and
+   dashboard approval, diff-rich/escape-safe terminal rendering, and broader
+   live policy coverage.
 4. **Native Swift/dashboard management path (MVP done for the default installation).** The installed
    `ananke-admin` C helper now handles the serving-time status/process/settings
    and gateway/proxy start-stop/log commands. The Swift app routes those commands
