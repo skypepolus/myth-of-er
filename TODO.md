@@ -1,5 +1,9 @@
 # TODO
 
+Current release status: **internal MVP / end-user alpha**. The supported native
+runtime/dashboard path works end to end in an isolated rehearsal without
+Python; clean-machine and broad model-family release validation remain.
+
 Open work, newest decisions first. Nothing here is half-finished: what is not listed is committed, tested and pushed.
 Priority now is general usability for end users (see "Deferred").
 
@@ -275,12 +279,12 @@ present and executable; otherwise it falls back to the Python installer.
    TUI calls the Python dashboard API; the Swift window uses `ananke-admin` for
    selected operations and Python for others. Approval listing and decisions
    now share a C core through `ananke-admin` in both frontends, with a Python
-   fallback when the native binary is unavailable. An experimental native TUI
+   fallback for unsupported legacy model families. The native TUI
    lists the default installation and registered sandboxes, and supports
    status, stop, prompt edits, approvals and gateway start by name without
    Python. Native start enforces the saved quota:
    it removes eligible caches, archives eligible closed conversations and
-   passes the remaining KV-cache budget to the gateway.       The legacy TUI remains Python-backed. The installed window and launchers
+   passes the remaining KV-cache budget to the gateway.          The legacy TUI remains for unsupported/reference flows. The installed window and launchers
    prefer native admin/TUI operations and can run without Python. The native TUI now performs attach/detach/forget and basic
    settings mutations through `ananke-admin`, and Swift routes those operations
    natively as well. Conversation listing and system-prompt edits now also use
@@ -288,11 +292,11 @@ present and executable; otherwise it falls back to the Python installer.
    native TUI, and Swift. Native catalog and preflight cover the Qwen3.8 and
    MiniLM families, including installed precisions and disk/memory checks.
    Default prompt reads and writes are also implemented in the native core;
-   sandbox prompts in the legacy dashboard remain Python-backed. Native registry
+   sandbox prompts containing NUL in the legacy dashboard remain Python-backed. Native registry
    scanning and file/process inventory now cover named sandboxes for
-   `ananke-admin` and the native TUI. The Swift window still uses Python for
-   complete status/process listings until that frontend is routed to the
-   native parity path.
+   `ananke-admin` and the native TUI. The Swift window also uses native
+   status/process listings and no longer requires a Python script for its
+   supported installed flow.
    Share the remaining management logic between
    them: first route equivalent TUI operations through the C admin with parity
    tests, then extract a reusable C API where direct Swift and native TUI calls

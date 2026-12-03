@@ -1,5 +1,7 @@
 # myth-of-er
 
+**Status: internal MVP / end-user alpha.**
+
 Umbrella repository for a local LLM stack on Apple silicon. It pins a commit of each component; a root `Makefile` builds, tests and installs them together.
 
 In Plato's *Myth of Er*, the three Moirai spin, measure and cut the thread of each life on the spindle of Ananke. The stack is named after them.

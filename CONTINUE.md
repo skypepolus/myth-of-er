@@ -15,7 +15,7 @@ with the OpenAI proxy enabled. The default proxy address is
 `http://127.0.0.1:8888/v1`. Alternatively, from this checkout:
 
 ```bash
-python3 ananke/tools/ananke_dash.py start default --proxy-port 8888
+~/.moirai/bin/ananke-admin start default --proxy-port 8888 --json
 ```
 
 Check the proxy and discover the exact installed model IDs:
