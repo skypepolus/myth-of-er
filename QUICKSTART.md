@@ -1,15 +1,14 @@
-# Quickstart: Chatbox and the Moirai client
+# Quickstart: the Moirai client
 
-This gets a local model answering in [Chatbox](https://chatboxai.app) (a chat window) and in the **Moirai client**
-(`moirai-chat`, a terminal chat that can also work on a project of yours as a coding agent). Both talk to
-**moirai**, the coordinator of this repository, whose separate OpenAI proxy talks to clients and drives a **moirae**
-engine on your Mac's GPU.
+This gets a local model answering in the **Moirai client** (`moirai-chat`), a
+terminal chat that can also work on a project as a coding agent. It talks to
+**moirai**, the coordinator, which drives a **moirae** engine on the Mac's GPU.
 
 You need an Apple silicon Mac with Xcode command line tools. Python is not required by `make install`, `make upgrade`,
 the native dashboard, or the native Qwen3.8/MiniLM installers; it remains required for tests, reference tooling and legacy
 model families. Intel Macs are not supported, and
 only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
-programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then connect a client (4, 5).
+programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then use the client (4).
 For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB free while they are made) and about
 21 GiB of memory to run them, plus 4 GiB of memory for every 64K tokens that a conversation grows to.
 
@@ -57,9 +56,7 @@ is disabled when the disk cannot take it. A bar shows the progress, and Cancel r
 download takes as long as your connection does (about 36 minutes at 25 MB/s).
 
 Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want history search: with it, a managed
-conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages. The proxy also
-maps an OpenAI client's replayed transcript onto managed conversations by default, so Chatbox chats can use the same
-conversation record, compaction and memory.
+conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages.
 
 **In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks (and
 offers MiniLM).
@@ -97,17 +94,17 @@ dashboard does.
 **With the dashboard.** Select the installation (**default**) in the window, open the **Settings** tab and use the
 **Gateway** box at the top: choose the default model and
 press **Start**. It starts the gateway with the settings chosen below it (default system prompt, built-in MCP servers),
-and by default the OpenAI proxy beside it on port 8888 (the **Start the OpenAI proxy** switch and port below it change that),
-shows `Running on socket ...` and `OpenAI proxy at http://127.0.0.1:8888/v1` with **Copy URL**, **Stop** and the gateway's
-log. The gateway itself has no HTTP: it serves a local socket, and the proxy is what Chatbox talks to. The gateway is detached: it keeps running when you close the dashboard, and the
+and optionally the OpenAI proxy beside it (needed by Continue). It shows
+`Running on socket ...` and the gateway log. The gateway itself serves a local
+socket. The gateway is detached: it keeps running when you close the dashboard, and the
 dashboard finds it again when you reopen it. In the terminal dashboard, `u` starts a gateway and `h` stops it.
 
 **From the command line** (the same thing):
 
 ```bash
-python3 ananke/tools/ananke_dash.py start default [--model qwen3.8-27b-q4_k_m] [--proxy-port 8888 | --no-proxy]
-python3 ananke/tools/ananke_dash.py log default      # the end of its log
-python3 ananke/tools/ananke_dash.py stop default
+~/.moirai/bin/ananke-admin start default --model qwen3.8-27b-q4_k_m --json
+~/.moirai/bin/ananke-admin log default      # the end of its log
+~/.moirai/bin/ananke-admin stop default
 ```
 
 **By hand.**
@@ -123,7 +120,7 @@ A gateway built but not installed finds its catalog only from `moirai/`; set `AN
 `ananke/chat_templates.json` otherwise.)
 The Python gateway is the same service: `python3 -m moirai --config moirai.json` from the `moirai` directory.
 
-Check it from another terminal (the proxy answers; the gateway itself has no HTTP):
+For Continue or another OpenAI client, check the optional proxy:
 
 ```bash
 curl -s http://127.0.0.1:8888/health          # {"status":"ok"}
@@ -147,36 +144,9 @@ Continue); the others are chat-only.
 The engine starts on the first request, so that request takes several seconds (longer for a large model). One model
 is loaded at a time; asking for another one replaces it.
 
-## 4. Chatbox
+## 4. The Moirai client
 
-1. Open **Settings → Model Providers**, add a provider and choose the **OpenAI API** (OpenAI-compatible) type. The
-   labels vary a little between Chatbox versions.
-2. **API host / address:** `http://127.0.0.1:8888/v1`
-3. **API key:** anything (for example `unused`). The proxy does no authentication by default; it listens on
-   `127.0.0.1` only.
-4. **Model:** add a model by hand with an ID from `/v1/models`, then select it in a chat.
-
-**The proxy.** The dashboard starts `moirai-proxy` beside the gateway, on port 8888 by default (`ananke_dash.py proxy default
-off` or the window's switch turns that off, `proxy default 8081` or `w` in the terminal chooses another port, and **Stop**
-stops both). By hand, `moirai-proxy --port 8888` does the same in front of a gateway's socket. The proxy keeps each chat in a
-conversation of the gateway, so that a long chat is compacted and not refused, going back to a chat is quick, and the chats
-show up in `moirai-chat --list` and the dashboard (see `moirai/README.md`, "OpenAI proxy").
-
-Things that help:
-
-- **Turn off automatic title generation** and other side requests, if your version has such a setting. Moirai keeps
-  one live engine session per conversation and recognises a conversation by its history, so an extra request with
-  different text starts a new session and the next message has to read the history again.
-- Chatbox sends the whole conversation each time. When it matches what the engine already holds, Moirai sends only the
-  new message, so replies stay quick however long the chat is. Editing or regenerating an earlier message re-reads the
-  history once.
-- Qwen3.8 thinks before it answers, and the reply starts with the reasoning, then `</think>` (the opening `<think>` is part of the prompt), then the answer. Moirai
-  reads `enable_thinking` and `reasoning_effort` from the request body to shorten or skip it; if your Chatbox version
-  has no way to add such fields, you will see the reasoning in the message.
-
-## 5. The Moirai client
-
-Chatbox sends the whole transcript with every message. The Moirai client does not: it sends only the new message and lets
+The Moirai client sends only the new message and lets
 the gateway keep the conversation, so you get history search, wake-ups from timers, and conversations you can list and
 resume. It is the command `moirai-chat`, which `make install` puts in `~/.moirai/bin`. The installed basic client is a C99
 binary with no Python runtime dependency and speaks to a gateway on the same machine through its Unix socket
@@ -195,8 +165,7 @@ client. The installed native client also supports workspace tools and terminal o
 client has additional interactive commands and event handling.)
 
 The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or under
-`$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). There is no HTTP mode: a chat from another machine is an
-OpenAI client of the proxy. Type a message and press
+`$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). There is no HTTP mode; remote clients use the proxy. Type a message and press
 Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
 `--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
 `/tools` and `/quit`. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
@@ -263,19 +232,18 @@ $MYTH_OF_ER_HOME/.moirae/bin/qwen3.8-27b/q4_k_m/` (and the model's `tokenizer.js
 `qwen_vocab_aot.bin` and `qwen3_5_vision_aot.bin` under `bin/qwen3.8-27b/`). `make app` builds the window with the variable baked
 in if it is set while bundling (`make install-app` then goes to `$MYTH_OF_ER_HOME/Applications`).
 
-What it does not isolate: the programs outside the suite (Xcode, Python and its user packages, Git, your shell's
+What it does not isolate: the programs outside the suite (Xcode, Python used for tests/legacy tools, Git, your shell's
 `PATH`), the network, the ports (use another one than your own gateway has) and the machine's memory, and a `~/.moirae/...`
 spelled in a configuration of your own is moved with it only for the suite's three trees. So it rehearses the layout and the
 steps, not a Mac without the prerequisites (`make check` tells you which of those are missing).
 
-## 6. If something is wrong
+## 5. If something is wrong
 
 | What you see | What to do |
 | --- | --- |
 | Connection refused | The proxy is not running (start the gateway from the dashboard, or `moirai-proxy --port 8888`), or uses another port (`--proxy-port`). `moirai-chat` says "no gateway is listening" when there is no socket. |
 | `moirai: invalid chat_template ...` | The gateway cannot find the chat-template catalog: run `make install`, start it from the dashboard, or set `ANANKE_CHAT_TEMPLATES` to `ananke/chat_templates.json`. |
 | `port 8888 on 127.0.0.1 is in use` | Something else listens there (another proxy, perhaps); the gateway starts without the proxy and says so. Give another port with `--proxy-port` or `proxy NAME PORT`. |
-| Chatbox lists no models | Add the model ID by hand; the proxy answers `/v1/models` with what is in `moirai.json`. |
 | First reply takes very long | The engine is loading the weights; wait, and check the gateway's terminal for engine messages. |
 | HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `client_tools: true` (a Qwen model for `--workspace`). |
 | HTTP 400 `context_length_exceeded` | The prompt is larger than the engine build allows; start a new chat or use a larger build. |
