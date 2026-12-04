@@ -118,15 +118,20 @@ Priority now is general usability for end users (see "Deferred").
    different answers there (seen live through both gateway and proxy). Either pass the options through (the engines have a sampler) or refuse
    or document what is ignored, so that a client's `temperature: 0.7` is not taken for granted.
 
-10. **No release yet.** Every repository's `main` holds only its initial commit; the work is on feature branches
-    (ananke `feature/shared-from-moirae`, moirae `feature/use-ananke`, moirai `feature/openai-gateway`, all pushed) and on the
-    root's `develop` (192 commits ahead of `main` at the current reconciliation), and nothing is tagged. Decide the branch layout, merge, and tag a first
-    release so that the root's submodule pointers name released commits.
+10. **Release and branch state.** The root and Ananke `main` branches are tagged
+    `internal-mvp-alpha`. The active root `develop` and current component heads
+    contain later usability, fixture-hygiene and documentation work not named by
+    that tag; Moirai and Moirae still develop on feature branches. Before the
+    next release, merge those heads and update the root's submodule pointers,
+    tests and tag intentionally.
 11. **`QUICKSTART.md` has not been followed on a clean machine** (a Mac with no Xcode tools, Python or models). `MYTH_OF_ER_HOME`
     (one directory for the whole suite, see the "Rehearsing" section of QUICKSTART.md) now lets the steps be followed on this
     Mac and account without touching the real trees: `make install`, a real MiniLM download through the dashboard, a
     dashboard-started gateway and `moirai-chat` ran that way. A subsequent isolated installation downloaded Qwen3.8
-    and passed `make accept-qwen3-8`. Still not rehearsed on a clean machine: the Chatbox steps and a Mac without the prerequisites
+    and passed `make accept-qwen3-8`. The optional GUI/client paths are now
+    documented separately in [CHATBOX.md](CHATBOX.md) and
+    [CONTINUE.md](CONTINUE.md). Still not rehearsed on a clean machine: those
+    external-client steps and a Mac without the prerequisites
     (a variable cannot stand in for those; `make check` reports them).
 
 12. **What only the Python gateway has** (the list `moirai/ROADMAP.md`, Phase 17, keeps; decide for each whether the C gateway
@@ -169,7 +174,7 @@ Priority now is general usability for end users (see "Deferred").
   bulk (old tool results to a stub, old pictures, echoed reasoning); and leave long-range summaries to the gateway's
   compaction, which sits beside the KV cache. A tool call and its result are kept or dropped together, and the proxy logs
   what it removed. Order of work: write the native protocol document (done: `moirai/NATIVE_PROTOCOL.md`, with its open questions in section 13); add the native endpoint beside the OpenAI one in
-  both gateways with parity tests (done for both gateways: `moirai/native.py`, `src/native.c`, opt-in `--socket`, shared recorded exchanges `tests/native/`); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
+  both gateways with parity tests (done for both gateways: `moirai/native.py`, `src/native.c`, the always-served Unix socket, shared recorded exchanges `tests/native/`); the Python proxy (done for its first step: `moirai/proxy.py`, every request one unmanaged turn, held to the OpenAI tests;
   done: the stateless-to-managed mapping, `--stateless managed`, the default after a run against real Qwen3.8 (ROADMAP Phase 17);
   the launcher is `moirai-proxy`, installed by `make install`, and the dashboard (window, terminal `w`, `start --proxy-port`) starts and stops it beside the gateway; left: the transcript filter); move
   done: `moirai-chat` and the dashboard (terminal, command line, window) on the native socket; done: the OpenAI endpoints are removed from both gateways (they serve the socket only), the dashboard starts the proxy by default on port 8888, and `moirai-chat` has no HTTP mode;
@@ -204,8 +209,10 @@ present and executable; otherwise it falls back to the Python installer.
    `moirai_session_id`; it need not yet fingerprint arbitrary Chatbox replayed
    transcripts. Reuse `src/json.c`, `src/buf.c` and the native protocol tests.
    **Acceptance completed:** `make accept-qwen3-8` passes with the installed C
-   proxy and C gateway, and Continue CLI 1.5.47 completes its read-tool and
-   no-tool cases. `tests/test_proxy_c.py` covers the MVP and
+   proxy and C gateway. Continue CLI 1.5.47 completed its read-tool path;
+   no-tool controls exercise the same transport, but answer quality remains
+   model-dependent (RWKV answered a simple arithmetic control incorrectly).
+   `tests/test_proxy_c.py` covers the MVP and
    `install-proxy-python` retains the Python reference implementation. OpenAPI
    clients can therefore run with no Python process present.
 2. **C proxy parity (done).** The C proxy has the `--stateless managed` fingerprint/mapping
@@ -214,8 +221,9 @@ present and executable; otherwise it falls back to the Python installer.
    configuration precedence. Keep Python's proxy as the test oracle and make
    `tests/test_proxy.py` run unchanged against both binaries.
    **Acceptance completed:** `make test`, real Qwen3.8 streaming,
-   restart/resume, `make accept-qwen3-8` and Continue CLI pass without Python in
-   the OpenAI serving process. Python-created `proxy-mapping.json` state is
+   restart/resume, `make accept-qwen3-8` and the validated Continue read-tool
+   round trip pass without Python in the OpenAI serving process. Python-created
+   `proxy-mapping.json` state is
    also continued by the C proxy.
 3. **Native C terminal client (MVP done).** The installed `moirai-chat` preserves
    its command name and basic option interface for `--list`, models,
@@ -234,16 +242,14 @@ present and executable; otherwise it falls back to the Python installer.
    edits include a bounded unified-style diff. `--approvals both` waits on the
    native approval stream and terminal input together; whichever reaches
    `approval.decide` first wins.
-4. **Native Swift/dashboard management path (MVP done for the default installation).** The installed
-   `ananke-admin` C helper handles the default installation's settings and
-   gateway/proxy start-stop/log commands. The Swift app routes those commands,
-   default prompt writes and approvals to native code; it still starts Python
-   for complete status/process listings and conversations, and for sandbox,
-   installation, conversion and archival operations. Keep those remaining
-   Python paths behind explicit operator commands. **Acceptance MVP:** native
-   start, stop, prompt and approval paths have been exercised with only the C
-   gateway/proxy/admin processes needed by those operations; the Swift app
-   builds against the native path.
+4. **Native Swift/dashboard management path (done for the supported installed
+   flow).** `ananke-admin` handles status/process inventory, settings, gateway
+   and proxy lifecycle, logs, conversations, sandbox operations, native model
+   jobs, and clone/export/import/archive flows. The installed Swift app and
+   native TUI use those paths without starting Python. Python remains only for
+   unsupported model families and legacy/reference operations. **Acceptance
+   completed:** the native CLI/TUI and packaged Swift app were rehearsed in an
+   isolated `MYTH_OF_ER_HOME` with Python unavailable.
 5. **Python-free Qwen3.8 installation tooling (done).**
    `ananke-aot-install` is a C99 installer with pinned-revision Hub manifest
    resolution, HTTPS range streaming, resumable metadata downloads, SHA-256
@@ -275,16 +281,16 @@ present and executable; otherwise it falls back to the Python installer.
    install completed; all four recorded output hashes were independently
    checked. The vocabulary Unicode-version difference is noted in item 5.
 
-7. **Shared native dashboard core and Python-free TUI.** The current curses
-   TUI calls the Python dashboard API; the Swift window uses `ananke-admin` for
-   selected operations and Python for others. Approval listing and decisions
+7. **Shared native dashboard core and Python-free TUI (done for supported
+   flows).** The curses TUI and installed Swift window use `ananke-admin` for
+   supported operations. Approval listing and decisions
    now share a C core through `ananke-admin` in both frontends, with a Python
    fallback for unsupported legacy model families. The native TUI
    lists the default installation and registered sandboxes, and supports
    status, stop, prompt edits, approvals and gateway start by name without
    Python. Native start enforces the saved quota:
    it removes eligible caches, archives eligible closed conversations and
-   passes the remaining KV-cache budget to the gateway.          The legacy TUI remains for unsupported/reference flows. The installed window and launchers
+   passes the remaining KV-cache budget to the gateway. The legacy TUI remains for unsupported/reference flows. The installed window and launchers
    prefer native admin/TUI operations and can run without Python. The native TUI now performs attach/detach/forget and basic
    settings mutations through `ananke-admin`, and Swift routes those operations
    natively as well. Conversation listing and system-prompt edits now also use
@@ -297,18 +303,11 @@ present and executable; otherwise it falls back to the Python installer.
    `ananke-admin` and the native TUI. The Swift window also uses native
    status/process listings and no longer requires a Python script for its
    supported installed flow.
-   Share the remaining management logic between
-   them: first route equivalent TUI operations through the C admin with parity
-   tests, then extract a reusable C API where direct Swift and native TUI calls
-   are useful. Extend the native core beyond the default installation to cover
-   remaining settings and approvals, plus complete cross-device transfer hardening,
-   without losing existing behavior. Replace the Python
-   curses frontend with a native TUI. Acceptance: both dashboards exercise the
-   same native management logic, and the TUI and its supported operations run
-   without starting Python; preserve explicit errors for unavailable features
-   and test progress, cancellation and simultaneous approvals.
+   Remaining work is limited to unsupported model families and stronger
+   cross-device transfer coverage; supported operations already report
+   explicit errors instead of silently falling back.
 
-Before a Python-free runtime is declared complete, align the remaining
+Before the Python reference is retired, align the remaining
 Python/C native differences that a C proxy would otherwise expose: C may send a
 managed `started` late, `ready` differs while generating, tool-result byte
 limits differ, and unmanaged `session.current`/metrics detail differs. Fix those

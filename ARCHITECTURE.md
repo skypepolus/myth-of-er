@@ -18,6 +18,9 @@ implementation. Moirai starts configured Moirae programs and communicates
 through their process interfaces, rather than calling model code directly.
 MCP client and future tool orchestration belong in Moirai; Moirae remains
 focused on inference.
+Ananke's native dashboard and installer currently compile Moirai's `src/json.c`
+and `src/buf.c` as build-time helpers. They do not launch a Moirai process and
+have no runtime dependency on the gateway.
 
 ## Request and inference flow
 
@@ -39,11 +42,12 @@ Moirai's optional MCP client --> configured local stdio MCP server
 
 The gateways have no HTTP server: both implementations speak the versioned
 native protocol in [Moirai's protocol
-document](./moirai/NATIVE_PROTOCOL.md) over a Unix socket. `moirai/proxy.py`
-is the only OpenAI-compatible HTTP listener and translates chat-completion
-requests and response shapes to native `turn` exchanges. `moirai-chat` and the
-Ananke dashboard use the native socket directly. The Python terminal UI runs
-its own coordinator without a gateway.
+document](./moirai/NATIVE_PROTOCOL.md) over a Unix socket. The installed C
+`moirai-proxy` is the OpenAI-compatible HTTP listener and translates
+chat-completion requests and response shapes to native `turn` exchanges.
+`moirai/proxy.py` remains the reference implementation for development and
+parity tests. `moirai-chat` and the Ananke dashboard use the native socket
+directly. The Python terminal UI runs its own coordinator without a gateway.
 
 The Python and C gateways adapt a native request through the same coordinator
 responsibilities: conversation selection, engine lifecycle, prompt rendering,
@@ -66,7 +70,9 @@ conversation records under `~/.moirai/session/<conversation-id>/`
 by default. These include the title, completed messages, pending turn, status,
 and links to model-specific Moirae sessions. Moirae stores native token
 history and metadata separately under `~/.moirae/session/<engine-id>/` by
-default; its backend rebuilds its own KV cache when restarted. Roots are
+default. Qwen3.5/3.8 can restore their attention cache and recurrent state from
+validated per-session checkpoints and prefill only the tail that followed;
+other engines replay the required history into a new state. Roots are
 configurable.
 
 A matching, clean engine link can be resumed. Otherwise an eligible canonical

@@ -41,7 +41,7 @@ myth-of-er/
 
 ## Supported machines
 
-- **Tested:** one Apple M5 Max with 128 GB of unified memory, macOS 27.0.1, Xcode command line tools. Everything in this
+- **Tested:** one Apple M5 Max with 128 GB of unified memory, macOS 27.0.1, and full Xcode with the Metal toolchain. Everything in this
   repository, including the live runs recorded in `TODO.md` and the benchmarks, comes from that machine.
 - **Not tested:** other Apple silicon (M1 to M4 and the Pro, Max and Ultra variants). The GPU code is built with Metal 4
   (`-std=metal4.0`, with its tensor operations), so these Macs may work, but whether they support everything the kernels
@@ -57,14 +57,16 @@ myth-of-er/
 
 ## Getting started
 
-Want to chat or code with a local model right away? See [QUICKSTART.md](QUICKSTART.md) for Chatbox and the Moirai client.
+Want to chat or code with a local model right away? See [QUICKSTART.md](QUICKSTART.md) for the native Moirai client
+and optional OpenAI-compatible clients. For a desktop UI, see [CHATBOX.md](CHATBOX.md); for a coding agent, see
+[CONTINUE.md](CONTINUE.md).
 
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
 make                 # build the Qwen3.8 / Qwen3.5 engines and the C gateway
 make install         # copy them to ~/.moirae and ~/.moirai (MYTH_OF_ER_HOME moves the whole suite; MOIRAE_PATH / MOIRAI_PATH one tree)
-make test            # ananke and moirai tests (no model weights needed; about ten minutes)
+make test            # ananke and moirai tests (no model weights needed; varies with the available machine)
 make help            # every target: check, venv, app (the dashboard window), uninstall, clean
 ```
 
@@ -77,8 +79,8 @@ Already cloned without submodules:
 git submodule update --init --recursive
 ```
 
-Requirements: Apple silicon Mac (see "Supported machines" above), macOS with Xcode
-command line tools, and no Python runtime for `make install`, `make upgrade`, the
+Requirements: Apple silicon Mac (see "Supported machines" above), macOS with full
+Xcode and the Metal toolchain, and no Python runtime for a clean `make install`, `make upgrade`, the
 native dashboard, or Qwen3.8/MiniLM native installation. Python is required for
 tests, reference tooling, and legacy model families. Model weights and AOT files
 are generated into `~/.moirae`; see the moirae README for engine-specific tests,

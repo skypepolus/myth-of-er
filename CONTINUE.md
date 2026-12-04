@@ -25,9 +25,10 @@ curl -s http://127.0.0.1:8888/health
 curl -s http://127.0.0.1:8888/v1/models
 ```
 
-Choose a model with `"client_tools": true` for Continue's tools. If the proxy
-uses another port, substitute it in both the commands and configuration below.
-The dashboard also shows the proxy URL and gateway log.
+Choose a model with
+`data[].moirai.capabilities.client_tools: true` for Continue's tools. If the
+proxy uses another port, substitute it in both the commands and configuration
+below. The dashboard also shows the proxy URL and gateway log.
 
 ## 2. Configure Continue
 
@@ -73,16 +74,21 @@ cn --config ~/.continue/moirai.yaml --readonly --allow Read -p \
 Continue executes its own tools locally and sends their results back through
 the proxy; the gateway does not execute those client-owned tools. Start with
 read-only mode and review Continue's permissions before permitting edits or
-commands. The repository has live read-only `Read` round-trip evidence for
-Continue CLI 1.5.47 with Granite-H and RWKV-7 FP16; Continue write and terminal
-actions are not established by those tests.
+commands. The repository has live read-only `Read` round-trip evidence for Continue CLI
+1.5.47 with Granite-H, RWKV-7 FP16, and Qwen3.8-27B Q4_K_M. The Qwen run on
+2026-12-04 recovered an exact random file token through the client-owned tool
+loop. In `--format json` mode that model wrapped its JSON in prose/Markdown, so
+Continue preserved the response in its outer success object rather than accepting
+the model text as directly parseable JSON. Continue write and terminal actions
+are not established by those tests.
 
 ## Troubleshooting
 
 - **Connection refused:** verify the proxy is enabled and the port matches;
   the gateway's Unix socket is not an HTTP endpoint.
 - **Unknown model:** copy an ID from `/v1/models` into the YAML file.
-- **Tools rejected:** select a model advertising `client_tools: true`.
+- **Tools rejected:** select a model advertising
+  `data[].moirai.capabilities.client_tools: true`.
 - **Slow first reply:** the model is loaded on the first request.
 - **Context limit or busy errors:** shorten the conversation or retry after the
   other request finishes. Only one generation runs at a time.

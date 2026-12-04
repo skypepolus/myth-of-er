@@ -4,7 +4,7 @@ This gets a local model answering in the **Moirai client** (`moirai-chat`), a
 terminal chat that can also work on a project as a coding agent. It talks to
 **moirai**, the coordinator, which drives a **moirae** engine on the Mac's GPU.
 
-You need an Apple silicon Mac with Xcode command line tools. Python is not required by `make install`, `make upgrade`,
+You need an Apple silicon Mac with full Xcode and its Metal toolchain. Python is not required by `make install`, `make upgrade`,
 the native dashboard, or the native Qwen3.8/MiniLM installers; it remains required for tests, reference tooling and legacy
 model families. Intel Macs are not supported, and
 only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
@@ -17,7 +17,7 @@ For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB 
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
-make check      # optional: looks for Xcode, the Metal compiler and sqlite3
+make check      # optional: looks for Xcode/Metal and sqlite3
 make            # the Qwen3.8 and Qwen3.5 engines, the quantizer, the MiniLM embedder and the C gateway
 make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PATH, $MOIRAI_PATH)
 ```
@@ -39,7 +39,7 @@ still works as a permissive overlay and only warns if a gateway is running.
 
 ## 2. Download a model with the dashboard
 
-The dashboard (`ananke/tools/ananke_dash.py`) manages model installation into `~/.moirae`. Qwen3.8's 52 GiB
+The dashboard manages model installation into `~/.moirae`. Qwen3.8's 52 GiB
 checkpoint is read by range requests rather than stored in full; MiniLM's checkpoint is downloaded before conversion.
 Open the dashboard in the terminal, or as a window:
 
@@ -58,8 +58,10 @@ download takes as long as your connection does (about 36 minutes at 25 MB/s).
 Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want history search: with it, a managed
 conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages.
 
-**In the terminal dashboard:** press `n` for the models, select one and press `i`; it shows the license and asks (and
-offers MiniLM).
+**In the terminal dashboard:** press `n` to list the supported models. Press uppercase `I`, enter
+`qwen3.8-27b` or `all-MiniLM-L6-v2`, and enter a precision (`q4_k_m` for Qwen or `fp32` for MiniLM; blank uses the
+installer default). The native TUI runs preflight, accepts the catalog's Apache-2.0 license on this explicit install
+action, and displays a percentage bar with the current phase and label. Press `x` to cancel, or `q` to cancel and quit.
 
 **From the native command line** (Qwen3.8 and MiniLM download/conversion without Python):
 
@@ -85,7 +87,7 @@ the fallback for other models and for installations without the native admin.
 
 `--accept-license` must name the model's own license (`apache-2.0` for Qwen). When the install finishes, the weights
 are in `~/.moirae/bin/qwen3.8-27b/q4_k_m/`. To try things out without touching your main installation, clone it into a
-sandbox first (**Clone default** in the window, or `ananke_dash.py clone NAME PATH`): programs are copied and the
+sandbox first (**Clone default** in the window, or `~/.moirai/bin/ananke-admin clone NAME PATH`): programs are copied and the
 weights are linked, not duplicated. See [ananke/docs/DASHBOARD.md](ananke/docs/DASHBOARD.md) for everything else the
 dashboard does.
 
@@ -111,11 +113,12 @@ dashboard finds it again when you reopen it. In the terminal dashboard, `u` star
 
 ```bash
 ~/.moirai/bin/moirai --discover > moirai.json   # a configuration for the models you have installed (default: the first one)
-~/.moirai/bin/moirai --config moirai.json --socket    # the native socket ~/.moirai/run/moirai.sock
+~/.moirai/bin/moirai --config moirai.json            # the default socket is ~/.moirai/run/moirai.sock
 ~/.moirai/bin/moirai-proxy --port 8888                # the OpenAI endpoint, http://127.0.0.1:8888/v1
 ```
 
-(`ananke_dash.py run default -- ~/.moirai/bin/moirai --config moirai.json` does the same with the dashboard's settings.
+(Starting by hand does not apply the dashboard's saved prompt, MCP, proxy and
+quota settings; use the `ananke-admin start` form above for the normal path.
 A gateway built but not installed finds its catalog only from `moirai/`; set `ANANKE_CHAT_TEMPLATES` to
 `ananke/chat_templates.json` otherwise.)
 The Python gateway is the same service: `python3 -m moirai --config moirai.json` from the `moirai` directory.
@@ -138,7 +141,7 @@ non-streaming and streaming chat, managed transcript continuation, gateway resta
 workspace read, and clean shutdown. It is deliberately not part of `make test`; it needs real weights and loads the model.
 
 Model IDs look like `qwen3.8-27b-q4_k_m` or `granite-4.0-h-small-q4_k_m`. In `/v1/models`, a model with
-`"client_tools": true` can be given tools by its client (the Moirai client's `--workspace`, or an agent such as
+`data[].moirai.capabilities.client_tools: true` can be given tools by its client (the Moirai client's `--workspace`, or an agent such as
 Continue); the others are chat-only.
 
 The engine starts on the first request, so that request takes several seconds (longer for a large model). One model
@@ -186,8 +189,8 @@ it again. The session-wide `a` choice applies in terminal approval mode. Files o
 why it is approved by you). Useful options:
 
 - `--read-only`: no edits and no commands.
-- `--approvals gateway` (or `both`): let the dashboard answer the questions too (Tools tab of the window, or
-  `ananke/tools/ananke_dash.py approvals default`), also for a client with no terminal.
+- `--approvals gateway` (or `both`): let the dashboard answer the questions too (Tools tab of the window, `v` in
+  the native TUI, or `ananke-admin approvals --socket SOCKET --json`), also for a client with no terminal.
 - `--yes`: approve terminal-mode tool requests without asking (only for a directory you can afford to lose changes in).
 - `--suspend auto|ask|never`: what to do when the model itself asks to be stopped while a long command runs (the default,
   `auto`, only when the Mac's memory is short).
@@ -219,10 +222,10 @@ suite's three trees: programs, models and engine sessions go to `$MYTH_OF_ER_HOM
 ```bash
 export MYTH_OF_ER_HOME=/tmp/er            # keep it short: a Unix socket path holds 103 bytes (make install checks)
 make install                               # into /tmp/er/.moirae and /tmp/er/.moirai
-python3 ananke/tools/ananke_dash.py install default all-MiniLM-L6-v2 --accept-license apache-2.0   # a small real download
-python3 ananke/tools/ananke_dash.py start default --proxy-port 8090                               # a proxy port your own one does not use
+/tmp/er/.moirai/bin/ananke-aot-install all-MiniLM-L6-v2 --prefix /tmp/er/.moirae --accept-license apache-2.0
+/tmp/er/.moirai/bin/ananke-admin start default --proxy-port 8090                              # a port your own one does not use
 /tmp/er/.moirai/bin/moirai-chat                                                                  # by the gateway's socket
-python3 ananke/tools/ananke_dash.py stop default
+/tmp/er/.moirai/bin/ananke-admin stop default
 rm -rf /tmp/er                             # and the rehearsal is gone; `unset MYTH_OF_ER_HOME` returns to your own tree
 ```
 
@@ -245,7 +248,7 @@ steps, not a Mac without the prerequisites (`make check` tells you which of thos
 | `moirai: invalid chat_template ...` | The gateway cannot find the chat-template catalog: run `make install`, start it from the dashboard, or set `ANANKE_CHAT_TEMPLATES` to `ananke/chat_templates.json`. |
 | `port 8888 on 127.0.0.1 is in use` | Something else listens there (another proxy, perhaps); the gateway starts without the proxy and says so. Give another port with `--proxy-port` or `proxy NAME PORT`. |
 | First reply takes very long | The engine is loading the weights; wait, and check the gateway's terminal for engine messages. |
-| HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `client_tools: true` (a Qwen model for `--workspace`). |
+| HTTP 400 `client-owned tools are not supported` | Use a model whose `/v1/models` entry has `data[].moirai.capabilities.client_tools: true` (a Qwen model for `--workspace`). |
 | HTTP 400 `context_length_exceeded` | The prompt is larger than the engine build allows; start a new chat or use a larger build. |
 | HTTP 429 / 503 | The proxy could not use the one-at-a-time gateway yet (another conversation is generating or the busy wait ended); retry in a moment. |
 | `moirai: model ... contains a missing or non-executable command` | The configuration names an engine file that is not there. Run `~/.moirai/bin/moirai --list-models` to see which files of each model are missing, or generate the configuration again with `--discover`. |
@@ -253,4 +256,5 @@ steps, not a Mac without the prerequisites (`make check` tells you which of thos
 More: [moirai/README.md](moirai/README.md) (every option, MCP tools, sessions), its
 [chat client](moirai/README.md#chat-client-for-a-running-gateway) and [Qwen tool calls](moirai/README.md#qwen-tool-calls)
 sections, [Continue CLI setup](CONTINUE.md) if you prefer that agent, and
+[Chatbox setup](CHATBOX.md) for a desktop chat window. See
 [ananke/docs/DASHBOARD.md](ananke/docs/DASHBOARD.md) for the dashboard that installs models and manages sandboxes.
