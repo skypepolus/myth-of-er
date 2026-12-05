@@ -82,6 +82,11 @@ Continue preserved the response in its outer success object rather than acceptin
 the model text as directly parseable JSON. Continue write and terminal actions
 are not established by those tests.
 
+Dashboard-started proxies send Qwen reasoning in the `reasoning_content` field.
+If you start `moirai-proxy` by hand, add `--reasoning field`; otherwise the
+legacy-compatible default puts `</think>` directly in `content`, where some
+OpenAI clients display it literally.
+
 ## Troubleshooting
 
 - **Connection refused:** verify the proxy is enabled and the port matches;

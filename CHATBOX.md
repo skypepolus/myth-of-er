@@ -40,6 +40,8 @@ curl -s http://127.0.0.1:8888/v1/models
 
 The first command should report `{"status":"ok"}`. Copy an exact model `id`
 from the second command, for example `qwen3.8-27b-q4_k_m`.
+Dashboard-started proxies use the `reasoning_content` field for Qwen reasoning,
+so Chatbox receives the final answer without a literal `</think>` marker.
 
 ## 2. Add the provider in Chatbox
 

@@ -31,24 +31,38 @@ also includes `ananke-tui` and `ananke-approvals`. `ananke-tui` is the preferred
 terminal dashboard for the installed supported flow; the Python dashboard is
 retained for legacy model families and reference tooling; see
 [`ananke/docs/DASHBOARD.md`](ananke/docs/DASHBOARD.md) for its exact limits.
+On a first install, the root [AGENTS.md](AGENTS.md) is also copied to
+`~/.ananke/settings/default.system.txt` (or
+`$MYTH_OF_ER_HOME/.ananke/settings/default.system.txt`) as the default system
+prompt. `ANANKE_HOME` selects another registry. A private initialization marker
+makes that seed one-time: an existing or later user-cleared prompt is never
+restored by another `make install`. `make upgrade` also leaves prompt state
+untouched and records that an existing installation has already been initialized.
 
 For a later in-place update, use `make upgrade` with the same `MYTH_OF_ER_HOME`, `MOIRAE_PATH` or `MOIRAI_PATH` values.
 It requires an existing installation and refuses while a gateway is running, then rebuilds and replaces only installed
 programs. Model weights, conversations, sessions, checkpoints, dashboard settings and archives stay in place. `make install`
-still works as a permissive overlay and only warns if a gateway is running.
+still works as a permissive overlay and only warns if a gateway is running. `make upgrade` does not rebuild the Swift
+application bundle; close the window and run `make install-app` after an upgrade to refresh the app.
 
 ## 2. Download a model with the dashboard
 
 The dashboard manages model installation into `~/.moirae`. Qwen3.8's 52 GiB
 checkpoint is read by range requests rather than stored in full; MiniLM's checkpoint is downloaded before conversion.
-Open the dashboard in the terminal, or as a window:
+The Swift app is the default dashboard:
 
 ```bash
-~/.moirai/bin/ananke-tui                                     # native terminal dashboard
-make install-app                                             # or build the window into ~/Applications and open it
+make install-app
+open ~/Applications/AnankeDashboard.app
 ```
 
-**In the window:** select **default** in the sidebar, open the **Models** tab and press **Install…** beside
+Use the native terminal dashboard instead when a window is inconvenient:
+
+```bash
+~/.moirai/bin/ananke-tui
+```
+
+**In the Swift app:** select **default** in the sidebar, open the **Models** tab and press **Install…** beside
 **qwen3.8-27b**. The sheet offers the precisions to make (**Q4_K_M** needs about 21 GiB of memory, so a 32 GiB Mac runs
 it comfortably and a 24 GiB one only just; FP16 needs about 56 GiB), links to the model's license, which you accept with
 the switch, and a **This Mac** box that checks your free disk space and memory before anything is downloaded. Install
@@ -114,7 +128,7 @@ dashboard finds it again when you reopen it. In the terminal dashboard, `u` star
 ```bash
 ~/.moirai/bin/moirai --discover > moirai.json   # a configuration for the models you have installed (default: the first one)
 ~/.moirai/bin/moirai --config moirai.json            # the default socket is ~/.moirai/run/moirai.sock
-~/.moirai/bin/moirai-proxy --port 8888                # the OpenAI endpoint, http://127.0.0.1:8888/v1
+~/.moirai/bin/moirai-proxy --port 8888 --reasoning field  # HTTP endpoint; reasoning is separate from content
 ```
 
 (Starting by hand does not apply the dashboard's saved prompt, MCP, proxy and
@@ -218,13 +232,14 @@ suite's three trees: programs, models and engine sessions go to `$MYTH_OF_ER_HOM
 `.moirai`, and the dashboard's own files (settings, logs, the gateway's configuration, archives) to `.ananke`. The build,
 `make install`, the dashboard (its **default** installation too), the installer, both gateways, the engines and
 `moirai-chat` all read it; `MOIRAE_PATH`, `MOIRAI_PATH` and `ANANKE_HOME` still win over it when you set them.
+Use the native TUI for the isolated rehearsal: it stays in the same shell environment and avoids adding a temporary app
+bundle to Launch Services.
 
 ```bash
 export MYTH_OF_ER_HOME=/tmp/er            # keep it short: a Unix socket path holds 103 bytes (make install checks)
 make install                               # into /tmp/er/.moirae and /tmp/er/.moirai
-/tmp/er/.moirai/bin/ananke-aot-install all-MiniLM-L6-v2 --prefix /tmp/er/.moirae --accept-license apache-2.0
-/tmp/er/.moirai/bin/ananke-admin start default --proxy-port 8090                              # a port your own one does not use
-/tmp/er/.moirai/bin/moirai-chat                                                                  # by the gateway's socket
+/tmp/er/.moirai/bin/ananke-tui            # recommended: I installs MiniLM; w sets 8090; u starts; q exits
+/tmp/er/.moirai/bin/moirai-chat            # talks to the detached gateway started by the TUI
 /tmp/er/.moirai/bin/ananke-admin stop default
 rm -rf /tmp/er                             # and the rehearsal is gone; `unset MYTH_OF_ER_HOME` returns to your own tree
 ```
@@ -232,8 +247,9 @@ rm -rf /tmp/er                             # and the rehearsal is gone; `unset M
 To rehearse the whole path with Qwen3.8 as well, install it the same way (the 16 GiB download again), or, to save the
 download, link the weights you already have into the new tree: `ln -s ~/.moirae/bin/qwen3.8-27b/q4_k_m/qwen3_5_weights_aot.bin
 $MYTH_OF_ER_HOME/.moirae/bin/qwen3.8-27b/q4_k_m/` (and the model's `tokenizer.json` under `models/qwen3.8-27b/`, and
-`qwen_vocab_aot.bin` and `qwen3_5_vision_aot.bin` under `bin/qwen3.8-27b/`). `make app` builds the window with the variable baked
-in if it is set while bundling (`make install-app` then goes to `$MYTH_OF_ER_HOME/Applications`).
+`qwen_vocab_aot.bin` and `qwen3_5_vision_aot.bin` under `bin/qwen3.8-27b/`). If you specifically want to rehearse the
+Swift app, `make install-app` goes to `$MYTH_OF_ER_HOME/Applications` and bakes the variable into the bundle; the TUI
+remains the recommended default for a disposable rehearsal.
 
 What it does not isolate: the programs outside the suite (Xcode, Python used for tests/legacy tools, Git, your shell's
 `PATH`), the network, the ports (use another one than your own gateway has) and the machine's memory, and a `~/.moirae/...`

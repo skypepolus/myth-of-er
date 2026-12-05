@@ -20,6 +20,8 @@ PYTHON ?= python3
 SUITE_HOME := $(if $(MYTH_OF_ER_HOME),$(MYTH_OF_ER_HOME),$(HOME))
 MOIRAE_PREFIX ?= $(if $(MOIRAE_PATH),$(MOIRAE_PATH),$(SUITE_HOME)/.moirae)
 MOIRAI_PREFIX ?= $(if $(MOIRAI_PATH),$(MOIRAI_PATH),$(SUITE_HOME)/.moirai)
+ANANKE_PREFIX ?= $(if $(ANANKE_HOME),$(ANANKE_HOME),$(SUITE_HOME)/.ananke)
+SEED_DEFAULT_PROMPT ?= 1
 
 # moirae's targets to build. The Qwen engines build every precision; moirae_quantize makes Q4_K_M weights from FP16;
 # minilm is the embedder of history search (it needs its weights too, installed from the dashboard).
@@ -38,13 +40,13 @@ endif
 CATALOG = ananke/chat_templates.json
 APPDIR ?= $(CURDIR)/build
 
-.PHONY: all engines gateway ananke-admin check install upgrade uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
+.PHONY: all engines gateway ananke-admin check install install-default-prompt upgrade uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
 
 all: engines gateway ananke-admin
 
 help:
 	@echo "make               build the engines ($(ENGINES)) and the gateway"
-	@echo "make install       install under $(MOIRAE_PREFIX) and $(MOIRAI_PREFIX)"
+	@echo "make install       install under $(MOIRAE_PREFIX) and $(MOIRAI_PREFIX); seed AGENTS.md once as the prompt"
 	@echo "make upgrade       safely replace programs in an existing installation (data stays)"
 	@echo "make uninstall     remove what install wrote (weights and conversations stay)"
 	@echo "make test          ananke and moirai tests"
@@ -98,12 +100,43 @@ install: all
 	@if test -x moirae/build/moirae_quantize; then install -m 755 moirae/build/moirae_quantize "$(MOIRAE_PREFIX)/bin/moirae_quantize" && echo "installed $(MOIRAE_PREFIX)/bin/moirae_quantize"; fi
 	@mkdir -p "$(MOIRAI_PREFIX)/share"
 	install -m 644 $(CATALOG) "$(MOIRAI_PREFIX)/share/chat_templates.json"
+	$(MAKE) --no-print-directory install-default-prompt
 	@echo
 	@echo "Installed. Qwen3.8 weights come next: $(MOIRAI_PREFIX)/bin/ananke-aot-install qwen3.8-27b --prefix $(MOIRAE_PREFIX) --precision q4_k_m --accept-license apache-2.0"
 	@echo "For the native dashboard, run $(MOIRAI_PREFIX)/bin/ananke-tui (Models n, install I), or see QUICKSTART.md."
 	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json"
 	@echo "Chat with it: $(MOIRAI_PREFIX)/bin/moirai-chat (native socket; add $(MOIRAI_PREFIX)/bin to your PATH to type just moirai-chat)"
 	@echo "For an OpenAI-compatible client, start the proxy: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8888"
+
+install-default-prompt:
+	@case "$(ANANKE_PREFIX)" in /*) ;; *) echo "ANANKE_HOME $(ANANKE_PREFIX) is not an absolute path"; exit 1;; esac; \
+	  umask 077; mkdir -p "$(ANANKE_PREFIX)/settings"; \
+	  target="$(ANANKE_PREFIX)/settings/default.system.txt"; \
+	  initialized="$(ANANKE_PREFIX)/settings/.default-system-prompt-initialized"; \
+	  if test -e "$$initialized" || test -L "$$initialized"; then \
+	    echo "kept default system prompt state at $$target"; \
+	  elif test "$(SEED_DEFAULT_PROMPT)" != 1; then \
+	    touch "$$initialized" && chmod 600 "$$initialized" || exit 1; \
+	    echo "recorded existing default system prompt state during upgrade"; \
+	  else \
+	    if test -e "$$target" || test -L "$$target"; then \
+	      echo "kept existing default system prompt $$target"; \
+	    else \
+	      bytes=$$(wc -c < AGENTS.md | tr -d ' ') || exit 1; \
+	      test "$$bytes" -le 65536 || { echo "AGENTS.md is too large for a system prompt ($$bytes bytes)"; exit 1; }; \
+	      temporary=$$(mktemp "$(ANANKE_PREFIX)/settings/.default.system.XXXXXX") || exit 1; \
+	      trap 'rm -f "$$temporary"' 0 1 2 3 15; \
+	      install -m 600 AGENTS.md "$$temporary" || exit 1; \
+	      if ln "$$temporary" "$$target" 2>/dev/null; then \
+	        echo "installed default system prompt $$target from AGENTS.md"; \
+	      else \
+	        echo "kept existing default system prompt $$target"; \
+	      fi; \
+	      rm -f "$$temporary"; \
+	    fi; \
+	    touch "$$initialized" && chmod 600 "$$initialized" || exit 1; \
+	    trap - 0 1 2 3 15; \
+	  fi
 
 upgrade:
 	@test -x "$(MOIRAI_PREFIX)/bin/moirai" -a -d "$(MOIRAE_PREFIX)/bin" || { \
@@ -116,7 +149,7 @@ upgrade:
 		echo "stop it first ($(MOIRAI_PREFIX)/bin/ananke-admin stop NAME), then run make upgrade again"; \
 		exit 1; \
 	fi
-	@$(MAKE) --no-print-directory install
+	@$(MAKE) --no-print-directory install SEED_DEFAULT_PROMPT=0
 
 uninstall:
 	$(MAKE) -C moirae uninstall PREFIX="$(MOIRAE_PREFIX)"

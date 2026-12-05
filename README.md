@@ -70,6 +70,10 @@ make test            # ananke and moirai tests (no model weights needed; varies 
 make help            # every target: check, venv, app (the dashboard window), uninstall, clean
 ```
 
+`make install` seeds the dashboard's default system prompt from the root
+`AGENTS.md` once. Later installs and upgrades preserve the user's prompt state,
+including an intentionally cleared prompt.
+
 The components still build on their own (`make -C moirae <engine>`, `make -C moirai`, `make -C ananke test`); the root
 `ENGINES` variable picks other moirae targets (`make ENGINES=granite_all`).
 
