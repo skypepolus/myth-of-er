@@ -43,7 +43,9 @@ For a later in-place update, use `make upgrade` with the same `MYTH_OF_ER_HOME`,
 It requires an existing installation and refuses while a gateway is running, then rebuilds and replaces only installed
 programs. Model weights, conversations, sessions, checkpoints, dashboard settings and archives stay in place. `make install`
 still works as a permissive overlay and only warns if a gateway is running. `make upgrade` does not rebuild the Swift
-application bundle; close the window and run `make install-app` after an upgrade to refresh the app.
+application bundle. Close the window and use `make upgrade-app` for a complete runtime-and-app update, or run
+`make install-app` after `make upgrade` if only the app needs refreshing. `make upgrade-app` refuses while the
+dashboard app is still running.
 
 ## 2. Download a model with the dashboard
 

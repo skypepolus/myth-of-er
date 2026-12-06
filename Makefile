@@ -40,7 +40,7 @@ endif
 CATALOG = ananke/chat_templates.json
 APPDIR ?= $(CURDIR)/build
 
-.PHONY: all engines gateway ananke-admin check install install-default-prompt upgrade uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
+.PHONY: all engines gateway ananke-admin check install install-default-prompt upgrade check-app-closed upgrade-app uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
 
 all: engines gateway ananke-admin
 
@@ -55,6 +55,7 @@ help:
 	@echo "make venv          create .venv with the Python packages the tests and MCP servers use"
 	@echo "make app           build the dashboard window, AnankeDashboard.app, into $(APPDIR)"
 	@echo "make install-app   the same, into ~/Applications (or $$MYTH_OF_ER_HOME/Applications)"
+	@echo "make upgrade-app   upgrade runtime programs and rebuild the installed dashboard app (quit it first)"
 	@echo "make clean         remove build products (installed files stay)"
 	@echo "variables: MYTH_OF_ER_HOME MOIRAE_PATH MOIRAI_PATH ENGINES CC PYTHON APPDIR"
 
@@ -150,6 +151,19 @@ upgrade:
 		exit 1; \
 	fi
 	@$(MAKE) --no-print-directory install SEED_DEFAULT_PROMPT=0
+
+check-app-closed:
+	@pids=`pgrep -x 'AnankeDashboard' 2>/dev/null | tr '\n' ' '`; \
+	  if test -n "$$pids"; then \
+	    echo "upgrade-app refused: AnankeDashboard is running (pid $$pids)"; \
+	    echo "quit the dashboard app, then run make upgrade-app again"; \
+	    exit 1; \
+	  fi
+
+upgrade-app:
+	@$(MAKE) --no-print-directory check-app-closed
+	@$(MAKE) --no-print-directory upgrade
+	@$(MAKE) --no-print-directory install-app
 
 uninstall:
 	$(MAKE) -C moirae uninstall PREFIX="$(MOIRAE_PREFIX)"
