@@ -85,7 +85,9 @@ are not established by those tests.
 Dashboard-started proxies send Qwen reasoning in the `reasoning_content` field.
 If you start `moirai-proxy` by hand, add `--reasoning field`; otherwise the
 legacy-compatible default puts `</think>` directly in `content`, where some
-OpenAI clients display it literally.
+OpenAI clients display it literally. The dashboard does not depend on that
+proxy mode: its **Activity** tab receives bounded `reasoning` events directly
+from the gateway's native socket while **Show live model activity** is on.
 
 ## Troubleshooting
 
