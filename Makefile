@@ -63,7 +63,7 @@ check:
 	@sysctl -n hw.optional.arm64 2>/dev/null | grep -qv '^0$$' || { echo "this needs an Apple silicon Mac"; exit 1; }
 	@xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { echo "Xcode command line tools are missing: xcode-select --install"; exit 1; }
 	@xcrun --sdk macosx metal --version >/dev/null 2>&1 || { echo "the Metal compiler is missing: install Xcode (the command line tools alone lack it) and run xcodebuild -downloadComponent MetalToolchain"; exit 1; }
-	@echo '#include <sqlite3.h>' | $(CC) -E -x c - -o /dev/null 2>/dev/null || { echo "sqlite3.h was not found by $(CC)"; exit 1; }
+	@test -s moirai/third_party/sqlite/sqlite3.h -a -s moirai/third_party/sqlite/sqlite3.c || { echo "Moirai's vendored SQLite amalgamation is incomplete"; exit 1; }
 	@echo "tools found: $$(xcrun --sdk macosx clang --version | head -1)"
 
 engines: check
