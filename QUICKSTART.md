@@ -183,8 +183,9 @@ moirai-chat --last                                                      # go on 
 client. The installed native client also supports workspace tools and terminal or gateway approvals; the reference
 client has additional interactive commands and event handling.)
 
-The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or under
-`$MYTH_OF_ER_HOME`; `--socket PATH` names another, which a sandbox installation has). There is no HTTP mode; remote clients use the proxy. Type a message and press
+The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or
+`$MOIRAI_PATH/run/moirai.sock`; `--home PATH` uses `PATH/.moirai/run/moirai.sock`, and `--socket PATH` names another).
+The chat deliberately does not read `$MYTH_OF_ER_HOME`. There is no HTTP mode; remote clients use the proxy. Type a message and press
 Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
 `--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
 `/tools` and `/quit`. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
@@ -232,16 +233,17 @@ To follow the steps above without touching your own `~/.moirae`, `~/.moirai` and
 or machine), set **`MYTH_OF_ER_HOME`** to a new, short, absolute directory. It stands in for your home directory for the
 suite's three trees: programs, models and engine sessions go to `$MYTH_OF_ER_HOME/.moirae`, conversations to
 `.moirai`, and the dashboard's own files (settings, logs, the gateway's configuration, archives) to `.ananke`. The build,
-`make install`, the dashboard (its **default** installation too), the installer, both gateways, the engines and
-`moirai-chat` all read it; `MOIRAE_PATH`, `MOIRAI_PATH` and `ANANKE_HOME` still win over it when you set them.
+`make install`, the dashboard (its **default** installation too), the installer, both gateways and the engines read it;
+`MOIRAE_PATH`, `MOIRAI_PATH` and `ANANKE_HOME` still win over it when you set them. `moirai-chat` deliberately uses an
+explicit `--home "$MYTH_OF_ER_HOME"` for a rehearsal instead of reading that variable itself.
 Use the native TUI for the isolated rehearsal: it stays in the same shell environment and avoids adding a temporary app
 bundle to Launch Services.
 
 ```bash
 export MYTH_OF_ER_HOME=/tmp/er            # keep it short: a Unix socket path holds 103 bytes (make install checks)
 make install                               # into /tmp/er/.moirae and /tmp/er/.moirai
-/tmp/er/.moirai/bin/ananke-tui            # recommended: I installs MiniLM; w sets 8090; u starts; q exits
-/tmp/er/.moirai/bin/moirai-chat            # talks to the detached gateway started by the TUI
+/tmp/er/.moirai/bin/ananke-tui            # recommended: I installs MiniLM; w sets the proxy port (type 8090); u starts; q exits
+/tmp/er/.moirai/bin/moirai-chat --home "$MYTH_OF_ER_HOME"  # uses /tmp/er/.moirai/run/moirai.sock
 /tmp/er/.moirai/bin/ananke-admin stop default
 rm -rf /tmp/er                             # and the rehearsal is gone; `unset MYTH_OF_ER_HOME` returns to your own tree
 ```
