@@ -16,7 +16,7 @@ Priority now is general usability for end users (see "Deferred").
    ran, so the gateway's reading of memory pressure (`under_pressure` in `moirai/moirai/pressure.py`) has not been seen to
    trigger a suspend on a Mac that is short of memory. The model-decided suspend (`memory_status` and `run_command` with `suspend`)
    also ran live. See [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
-2. **Idle suspend on Granite-H and RWKV-7.** The dashboard switches it on for Qwen models only, and I know of no live run of
+2. **Idle suspend on Granite-H and RWKV-7.** The dashboard can switch it on for Qwen models only (it is off by default), and I know of no live run of
    it with another model: it has run against the fake engine alone (their replay after a suspend works, and Granite-H
    did resume with replay live, but not through an idle suspend).
 3. **Long managed coding sessions.** `moirai/tests/live_coding_session.py` runs one by hand (a project of 100 small
