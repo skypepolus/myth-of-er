@@ -92,6 +92,11 @@ client provides separate reasoning display controls.
 - A prompt larger than the compiled engine context returns
   `context_length_exceeded`. Start a new conversation or use a larger-context
   build.
+- While post-turn compaction is being validated, Chatbox turns (like every
+  OpenAI proxy turn) opt out of compaction for that turn (TODO.md item 1): long
+  conversations do not auto-summarize through Chatbox, although native clients
+  (`moirai-chat`, the dashboard) keep compaction. This is lifted when
+  validation completes.
 - Plain Chatbox chat/streaming is covered. Client-owned function calls,
   terminal actions, and coding-agent tool execution are not established by this
   integration guide.

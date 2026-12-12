@@ -7,6 +7,33 @@ Python; clean-machine and broad model-family release validation remain.
 Open work, newest decisions first. Nothing here is half-finished: what is not listed is committed, tested and pushed.
 Priority now is general usability for end users (see "Deferred").
 
+## Defects
+
+1. **Lift the OpenAI proxies' compaction opt-out once post-turn compaction is validated.** While post-turn
+   compaction is being validated, both proxies send the per-turn opt-out on every request (`moirai/moirai/proxy.py`
+   builds the turn with `"compaction": False`; the C proxy writes `"compaction":false` in `moirai/src/proxy.c`), and
+   the coordinator treats that as a full disable: it drops the model's compaction and its `transfer` for the turn
+   (`moirai/moirai/coordinator.py`). So every OpenAI client — Chatbox, Continue, Open WebUI — runs with no
+   compaction at all, long enough to hit the raw "Prompt exceeds available session history or context capacity"
+   refusal recorded in item 3, while native clients (`moirai-chat`, the dashboard) keep compaction (the native
+   default is on, `moirai/moirai/native.py`). This interim state is now deliberate and documented: in
+   `moirai/NATIVE_PROTOCOL.md` (the proxies send false "while post-turn compaction is being validated"), in
+   CHATBOX.md and CONTINUE.md (OpenAI clients run uncompacted until it ships), and in the suite: the eight
+   proxy-path tests in `moirai/tests/test_ownership.py` that assert the pre-turn behaviour are skipped with a
+   pointer here (the same semantics are covered against the native path by `tests.test_compaction`), and
+   `test_proxy_turns_compact_nothing_while_the_opt_out_is_in_effect` pins the opt-out itself, so it fails the day
+   it is lifted. When post-turn compaction is validated: lift the opt-out in both proxies, drop the eight skips,
+   delete the pinning test, and re-run the ownership suite against the proxies.
+2. **The Qwen3.5/3.8 tool prompt hardening diverges from the official templates, and the oracle suite is red.**
+   The official chat templates of qwen3.5-27b and qwen3.8-27b carry four reminder bullets after the tool list, but
+   `QWEN3_5_TOOLS_TAIL` (moirai/chat_templates.py, mirrored in moirai/src/coord.c and ananke/include/moirae_chat_templates.h
+   per its comment) carries six: the typed-parameter work (commit 369424a) added "Use only parameters listed in the
+   function schema" and "Follow each parameter's declared type; write non-string values as JSON without surrounding
+   quotes". `moirai/tests/test_chat_template_oracle.py` renders the official templates and so fails 6 of 31 tests on
+   exactly this deviation, while `moirai/tests/test_qwen_tools.py` asserts the hardened bullets are present — the two
+   suites now disagree. Decide one or the other: match the official four bullets in all three renderers, or keep the
+   hardening and encode the deliberate deviation in the oracle tests. Either way `make test` must be green again; until
+   then it stops on the oracle suite, which hides the suites after it.
 ## Not yet verified
 
 1. **Idle suspend under real memory pressure.** `pressure_suspend.client_tool_idle_seconds` (a conversation that waits for

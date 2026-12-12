@@ -89,6 +89,12 @@ OpenAI clients display it literally. The dashboard does not depend on that
 proxy mode: its **Activity** tab receives bounded `reasoning` events directly
 from the gateway's native socket while **Show live model activity** is on.
 
+While post-turn compaction is being validated, proxy turns (like this one)
+opt out of compaction for that turn (TODO.md item 1): long conversations do
+not auto-summarize through the OpenAI interface, although native clients
+(`moirai-chat`, the dashboard) keep compaction. This is lifted when
+validation completes.
+
 ## Troubleshooting
 
 - **Connection refused:** verify the proxy is enabled and the port matches;
