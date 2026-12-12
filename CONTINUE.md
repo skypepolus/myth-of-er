@@ -46,6 +46,16 @@ models:
     model: qwen3.8-27b-q4_k_m
     apiBase: http://127.0.0.1:8888/v1
     apiKey: not-needed
+    defaultCompletionOptions:
+      # Qwen3.8 Q4_K_M installed on a 128-GiB Mac.
+      contextLength: 262144
+      maxTokens: 8192
+    requestOptions:
+      # A long first prefill or Continue auto-compaction may take more than the
+      # OpenAI client's default timeout on a local model. In Continue 1.5.47
+      # this value is also multiplied by 1,000 by the fetch agent, so keep it
+      # below 2,147,484 to avoid Node's signed 32-bit timer overflow.
+      timeout: 1800000
     capabilities:
       - tool_use
     roles:
@@ -55,6 +65,11 @@ models:
 Replace `model` with an exact ID from `/v1/models`. The placeholder API key
 is sufficient for the default unauthenticated local proxy; if you configured
 proxy authentication, use its actual token instead and keep it private.
+Keep `contextLength` and `maxTokens` aligned with the installed runtime.
+Without them, Continue uses generic OpenAI defaults (currently 200,000 context
+tokens and a 70,000-token output reservation), so it may start auto-compaction
+against a different budget than Moirai and time out during the large summary
+request.
 
 ## 3. Run in a workspace
 
@@ -103,8 +118,14 @@ validation completes.
 - **Tools rejected:** select a model advertising
   `data[].moirai.capabilities.client_tools: true`.
 - **Slow first reply:** the model is loaded on the first request.
-- **Context limit or busy errors:** shorten the conversation or retry after the
-  other request finishes. Only one generation runs at a time.
+- **Context limit, compaction timeout or busy errors:** verify
+  `defaultCompletionOptions.contextLength` and `maxTokens` match the installed
+  runtime, and allow a longer local `requestOptions.timeout` as above. A
+  disconnected compaction request is still drained by Moirai; stop/restart the
+  gateway if the old request is no longer useful. Continue 1.5.47 consumes
+  this field in two units: the OpenAI adapter treats it as milliseconds, while
+  the shared fetch agent treats it as seconds. `1800000` gives a 30-minute
+  OpenAI request timeout without overflowing the agent's timer.
 
 More details: [Moirai's Continue compatibility notes](moirai/README.md#continue-cli-tool-compatibility)
 and [dashboard guide](ananke/docs/DASHBOARD.md).

@@ -67,7 +67,7 @@ cd myth-of-er
 make                 # build the Qwen3.8 / Qwen3.5 engines and the C gateway
 make install         # copy them to ~/.moirae and ~/.moirai (MYTH_OF_ER_HOME moves the whole suite; MOIRAE_PATH / MOIRAI_PATH one tree)
 make test            # ananke and moirai tests (no model weights needed; varies with the available machine)
-make help            # every target: check, venv, app (the dashboard window), uninstall, clean
+make help            # every target: all, install, upgrade, uninstall, test, accept-qwen3-8, check, venv, app, install-app, upgrade-app, clean
 ```
 
 `make install` seeds the dashboard's default system prompt from the root
@@ -122,7 +122,7 @@ git add moirae
 git commit -m "Update moirae"
 ```
 
-The wire protocol carries an explicit version in ananke. A change that breaks clients (for example a new reply end byte) bumps it, and moirae and moirai are updated together in one umbrella commit.
+The client-facing native protocol carries an explicit version (currently 1; see `moirai/NATIVE_PROTOCOL.md`): a gateway that does not speak it answers `unsupported_version`, and unknown keys and event types are ignored so a version can grow. A change that breaks clients bumps the version, and the affected components are updated together in one umbrella commit.
 
 ## Documentation
 

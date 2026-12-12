@@ -188,6 +188,30 @@ Priority now is general usability for end users (see "Deferred").
     writes under conditions not seen again; if a `Gave back` line appears in a log, note when. The Granite-H engine's own
     copy of the cache code does not do this.
 
+## Hygiene
+
+14. **The working tree carries untracked and duplicated files.** At the root: `README.md` and `CONTINUE.md` are
+    modified but uncommitted (the `CONTINUE.md` change is the client-timeout and `contextLength` guidance — commit
+    it or revert it), and `.chat_out.txt` is untracked. In `moirai`: the duplicate copies `moirai/coordinator.py 2.py`
+    and `tests/test_chat_template_oracle.py 2.py`; the legacy `moirai/reflection_mcp.py` and `reflection_mcp.py.new`
+    (the runtime uses the C `moirai-reflection` binary, and `tests/test_reflection_mcp.py` tests the C source); the
+    orphaned `moirai/lifecycle_helper.py` (no references found); `scratch_dbg.py` and `scratch_probe.py` (keep only
+    if they still have a named use); the crash dumps `fuzz-crash-fuzz_json.bin` and `fuzz-crash-fuzz_reflection.bin`
+    (commit them under `tests/` as regression inputs if they still reproduce, otherwise delete them); `.doc-audit.txt`
+    and `tests/_region.py`; and the untracked `.github/workflows/` drafts (`ci.yml`, `live.yml`) that go with the CI
+    decision below. In `moirae`: the dead legacy BPE copy `shared/moirae_bpe.c` (the build uses
+    `ananke/src/ananke_bpe.c`, and `include/moirae_bpe.h` is an alias for it). `ananke/build/` is untracked and not
+    ignored (`ananke/.gitignore` only covers the dashboard bundle's `build/`; `moirae/.gitignore` already has one) —
+    add it. The working copy also lives under OneDrive sync with `build/` trees and virtualenvs inside it; if object
+    files or binaries start misbehaving (conflict markers, dehydrated files), move the dev checkout out of the sync
+    folder.
+15. **Component `make test` depends on the root venv being first in `PATH`.** With the system `python3`, the
+    `moirai` suite aborts in `tests/fake_mcp.py` because the `mcp` package only exists in the root `.venv`; the root
+    Makefile already handles this (it prepends `$(CURDIR)/.venv/bin` when the venv exists), the component Makefiles
+    do not — have them prefer `../.venv/bin/python3` the same way. Related flake seen on this Mac: an x86_64
+    `timeout` wrapper loads the universal `tokenizers` wheel as the wrong slice and the suite aborts; pin the
+    interpreter in the test targets rather than relying on `PATH` order alone.
+
 ## Later
 
 - **The OpenAI compatibility layer as a separate proxy, with a native protocol in the gateway** (done except the transcript
@@ -367,6 +391,18 @@ Places where speed or correctness rests on a decision made quickly; none is know
   tests. That doubles the work of each feature and is where most of this session's time went. If it keeps growing, decide
   what the Python gateway is for (a reference for new designs and tests only) before the native-protocol and proxy split
   above multiplies it.
+- **Default system prompt.** `make install` seeds the root `AGENTS.md` (the Greek harmony index) into
+  `~/.ananke/settings/default.system.txt` for every new conversation. The reflection probe measured it on Granite:
+  it reaches the model and changes the answers (7 of 12 tasks differ from the no-prompt control) without changing
+  what passes, at a cost of about 3 s of prefill per conversation
+  (`moirai/benchmarks/results/reflection-probe-granite.md`); on the 27B model that cost is paid on every new
+  Chatbox, Continue and dashboard conversation. Decide whether the experiment has earned its cost on every session.
+  And whatever the answer, the component `AGENTS.md` files carry no operational content (build commands,
+  conventions, the venv trap of item 15), which is the thing tooling that reads those files expects to find.
+- **Fail loud on allocation failure.** `moirai/src/buf.c` and `moirai/src/json.c` call `abort()` when an allocation
+  fails, so under memory pressure a bad client frame crashes the whole gateway instead of failing one request; a
+  per-request failure path is the safer shape for the network edge (the proxy). `json_put_canonical` also has a
+  dead `if/else` with identical arms — delete it when the function is touched.
 
 ## Deferred by decision
 
