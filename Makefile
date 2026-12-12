@@ -128,7 +128,7 @@ install-default-prompt:
 	      temporary=$$(mktemp "$(ANANKE_PREFIX)/settings/.default.system.XXXXXX") || exit 1; \
 	      trap 'rm -f "$$temporary"' 0 1 2 3 15; \
 	      install -m 600 AGENTS.md "$$temporary" || exit 1; \
-	      if ln "$$temporary" "$$target" 2>/dev/null; then \
+	      if mv "$$temporary" "$$target" 2>/dev/null; then \
 	        echo "installed default system prompt $$target from AGENTS.md"; \
 	      else \
 	        echo "kept existing default system prompt $$target"; \
