@@ -64,7 +64,7 @@ and optional OpenAI-compatible clients. For a desktop UI, see [CHATBOX.md](CHATB
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
-make                 # build the Qwen3.8 / Qwen3.5 engines and the C gateway
+make                 # build Qwen3.8/Qwen3.5, Granite 30B Extended Q4, and the C gateway
 make install         # copy them to ~/.moirae and ~/.moirai (MYTH_OF_ER_HOME moves the whole suite; MOIRAE_PATH / MOIRAI_PATH one tree)
 make test            # ananke and moirai tests (no model weights needed; varies with the available machine)
 make help            # every target: all, install, upgrade, uninstall, test, accept-qwen3-8, check, venv, app, install-app, upgrade-app, clean
@@ -85,7 +85,7 @@ git submodule update --init --recursive
 
 Requirements: Apple silicon Mac (see "Supported machines" above), macOS with full
 Xcode and the Metal toolchain, and no Python runtime for a clean `make install`, `make upgrade`, the
-native dashboard, or Qwen3.8/MiniLM native installation. Python is required for
+native dashboard, or Qwen3.8/Granite-30B-Extended/MiniLM native installation. Python is required for
 tests, reference tooling, and legacy model families. Model weights and AOT files
 are generated into `~/.moirae`; see the moirae README for engine-specific tests,
 dependencies and model setup. The root `make test` does not run the engine tests,

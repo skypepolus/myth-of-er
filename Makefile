@@ -23,9 +23,9 @@ MOIRAI_PREFIX ?= $(if $(MOIRAI_PATH),$(MOIRAI_PATH),$(SUITE_HOME)/.moirai)
 ANANKE_PREFIX ?= $(if $(ANANKE_HOME),$(ANANKE_HOME),$(SUITE_HOME)/.ananke)
 SEED_DEFAULT_PROMPT ?= 1
 
-# moirae's targets to build. The Qwen engines build every precision; moirae_quantize makes Q4_K_M weights from FP16;
-# minilm is the embedder of history search (it needs its weights too, installed from the dashboard).
-ENGINES ?= qwen3_5_all qwen3_5_v35_all moirae_quantize minilm
+# moirae's targets to build. The Qwen engines build every precision; the Granite 30B Extended profile is Q4_K_M;
+# moirae_quantize makes Q4_K_M weights from FP16, and minilm is the embedder of history search.
+ENGINES ?= qwen3_5_all qwen3_5_v35_all granite_30b_512k_q4_k_m moirae_quantize minilm
 
 # Bare `cc` may lack the macOS SDK headers; the Xcode compiler through xcrun always has them.
 ifeq ($(origin CC),default)
@@ -47,7 +47,7 @@ all: engines gateway ananke-admin
 help:
 	@echo "make               build the engines ($(ENGINES)) and the gateway"
 	@echo "make install       install under $(MOIRAE_PREFIX) and $(MOIRAI_PREFIX); seed AGENTS.md once as the prompt"
-	@echo "make upgrade       safely replace programs in an existing installation (data stays)"
+	@echo "make upgrade       safely replace runtime programs in an existing installation (data stays)"
 	@echo "make uninstall     remove what install wrote (weights and conversations stay)"
 	@echo "make test          ananke and moirai tests"
 	@echo "make accept-qwen3-8  installed-tree Qwen3.8 Q4_K_M real-model smoke (MYTH_OF_ER_HOME)"
@@ -103,8 +103,8 @@ install: all
 	install -m 644 $(CATALOG) "$(MOIRAI_PREFIX)/share/chat_templates.json"
 	$(MAKE) --no-print-directory install-default-prompt
 	@echo
-	@echo "Installed. Qwen3.8 weights come next: $(MOIRAI_PREFIX)/bin/ananke-aot-install qwen3.8-27b --prefix $(MOIRAE_PREFIX) --precision q4_k_m --accept-license apache-2.0"
-	@echo "For the native dashboard, run $(MOIRAI_PREFIX)/bin/ananke-tui (Models n, install I), or see QUICKSTART.md."
+	@echo "Installed. Native weights are installed from $(MOIRAI_PREFIX)/bin/ananke-tui (Models n, install I)."
+	@echo "For Granite 30B Extended without the dashboard: $(MOIRAI_PREFIX)/bin/ananke-aot-install granite-4.2-30b-512k-q4_k_m --prefix $(MOIRAE_PREFIX) --precision q4_k_m --accept-license apache-2.0"
 	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json"
 	@echo "Chat with it: $(MOIRAI_PREFIX)/bin/moirai-chat (native socket; add $(MOIRAI_PREFIX)/bin to your PATH to type just moirai-chat)"
 	@echo "For an OpenAI-compatible client, start the proxy: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8888"

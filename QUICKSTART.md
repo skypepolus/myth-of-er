@@ -5,7 +5,7 @@ terminal chat that can also work on a project as a coding agent. It talks to
 **moirai**, the coordinator, which drives a **moirae** engine on the Mac's GPU.
 
 You need an Apple silicon Mac with full Xcode and its Metal toolchain. Python is not required by `make install`, `make upgrade`,
-the native dashboard, or the native Qwen3.8/MiniLM installers; it remains required for tests, reference tooling and legacy
+the native dashboard, or the native Qwen3.8/Granite-30B-Extended/MiniLM installers; it remains required for tests, reference tooling and legacy
 model families. Intel Macs are not supported, and
 only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
 programs (1), download a model with the **ananke dashboard** (2), start the gateway (3), then use the client (4).
@@ -18,15 +18,17 @@ For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB 
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
 make check      # optional: looks for Xcode/Metal and sqlite3
-make            # the Qwen3.8 and Qwen3.5 engines, the quantizer, the MiniLM embedder and the C gateway
+make            # Qwen, Granite 30B Extended Q4, quantizer, MiniLM and the C gateway
 make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PATH, $MOIRAI_PATH)
 ```
 
 `make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
 from any directory, and the chat client as the command `~/.moirai/bin/moirai-chat` (see section 5; add `~/.moirai/bin`
 to your `PATH` to type just `moirai-chat`). It also installs `~/.moirai/bin/ananke-aot-install`, which installs
-Qwen3.8 and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
-`moirae/README.md`); `make help` lists everything, including `make app` for the dashboard window. The installation
+Qwen3.8, Granite 4.2 30B Extended Q4, and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
+`moirae/README.md`). `granite_all` now includes the Q4_K_M
+`granite-4.2-30b-512k-q4_k_m` profile, whose 512K managed conversations compact
+at 256K and keep at most 278,528 tokens active. `make help` lists everything, including `make app` for the dashboard window. The installation
 also includes `ananke-tui` and `ananke-approvals`. `ananke-tui` is the preferred
 terminal dashboard for the installed supported flow; the Python dashboard is
 retained for legacy model families and reference tooling; see
@@ -39,7 +41,10 @@ makes that seed one-time: an existing or later user-cleared prompt is never
 restored by another `make install`. `make upgrade` also leaves prompt state
 untouched and records that an existing installation has already been initialized.
 
-For a later in-place update, use `make upgrade` with the same `MYTH_OF_ER_HOME`, `MOIRAE_PATH` or `MOIRAI_PATH` values.
+For a later in-place runtime/TUI update, use `make upgrade` with the same `MYTH_OF_ER_HOME`, `MOIRAE_PATH` or `MOIRAI_PATH` values.
+It rebuilds and installs the Granite 30B Extended Q4 profile as part of the
+default engine set, along with the Python-free installer. To update an existing
+Swift dashboard app too, stop the app and use `make upgrade-app`.
 It requires an existing installation and refuses while a gateway is running, then rebuilds and replaces only installed
 programs. Model weights, conversations, sessions, checkpoints, dashboard settings and archives stay in place. `make install`
 still works as a permissive overlay and only warns if a gateway is running. `make upgrade` does not rebuild the Swift
@@ -75,15 +80,19 @@ Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want hi
 conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages.
 
 **In the terminal dashboard:** press `n` to list the supported models. Press uppercase `I`, enter
-`qwen3.8-27b` or `all-MiniLM-L6-v2`, and enter a precision (`q4_k_m` for Qwen or `fp32` for MiniLM; blank uses the
+`qwen3.8-27b`, `granite-4.2-30b-512k-q4_k_m`, or `all-MiniLM-L6-v2`, and enter a precision
+(`q4_k_m` for Qwen/Granite or `fp32` for MiniLM; blank uses the
 installer default). The native TUI runs preflight, accepts the catalog's Apache-2.0 license on this explicit install
 action, and displays a percentage bar with the current phase and label. Press `x` to cancel, or `q` to cancel and quit.
 
-**From the native command line** (Qwen3.8 and MiniLM download/conversion without Python):
+**From the native command line** (Qwen3.8, Granite 4.2 30B Extended, and MiniLM
+download/conversion without Python):
 
 ```bash
 ~/.moirai/bin/ananke-aot-install qwen3.8-27b --prefix ~/.moirae \
   --precision q4_k_m --accept-license apache-2.0
+~/.moirai/bin/ananke-aot-install granite-4.2-30b-512k-q4_k_m \
+  --prefix ~/.moirae --precision q4_k_m --accept-license apache-2.0
 ~/.moirai/bin/ananke-aot-install all-MiniLM-L6-v2 --prefix ~/.moirae \
   --accept-license apache-2.0
 ```
@@ -96,7 +105,8 @@ python3 ananke/tools/ananke_dash.py preflight default qwen3.8-27b --precision q4
 python3 ananke/tools/ananke_dash.py install default qwen3.8-27b --precision q4_k_m --accept-license apache-2.0
 ```
 
-The dashboard selects `ananke-aot-install` for Qwen3.8 and MiniLM when the executable is present, and `ananke-admin`
+The dashboard selects `ananke-aot-install` for Qwen3.8, Granite 4.2 30B
+Extended Q4, and MiniLM when the executable is present, and `ananke-admin`
 provides catalog/preflight discovery, progress, and cancellation natively for the
 Swift window and native TUI. The full Python dashboard remains
 the fallback for other models and for installations without the native admin.
@@ -191,7 +201,7 @@ Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leav
 `/tools` and `/quit`. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
 saved to resume later; `--keep` leaves it open.
 
-**As a coding agent (Qwen models; Granite-H and RWKV-7 take the tools too, with less reliable calls).** Give the model tools that run on *your* machine, in a project directory, and not
+**As a coding agent (Qwen and Granite 4.2 models; Granite-H and RWKV-7 take the tools too, with less reliable calls).** Give the model tools that run on *your* machine, in a project directory, and not
 inside the gateway:
 
 ```bash
