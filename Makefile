@@ -25,7 +25,7 @@ SEED_DEFAULT_PROMPT ?= 1
 
 # moirae's targets to build. The Qwen engines build every precision; the Granite 30B Extended profile is Q4_K_M;
 # moirae_quantize makes Q4_K_M weights from FP16, and minilm is the embedder of history search.
-ENGINES ?= qwen3_5_all qwen3_5_v35_all granite_30b_512k_q4_k_m moirae_quantize minilm
+ENGINES ?= qwen3_5_all qwen3_5_512k_q4_k_m qwen3_5_v35_all granite_30b_512k_q4_k_m moirae_quantize minilm
 
 # Bare `cc` may lack the macOS SDK headers; the Xcode compiler through xcrun always has them.
 ifeq ($(origin CC),default)

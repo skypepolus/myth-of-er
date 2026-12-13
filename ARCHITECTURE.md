@@ -80,6 +80,10 @@ conversation can be rendered for a supported target model and replayed into a
 new engine session; token IDs and KV state are not copied between models.
 Replay has template, control-token and context-size limitations documented by
 Moirai. A conversation ID may therefore refer to multiple engine session IDs.
+Qwen3.8's ordinary 256K profile and its separate 512K static-YaRN profile have
+distinct model identities even though they reuse the same Q4 weights,
+tokenizer and vision assets, so checkpoints cannot be resumed across different
+rotary-position semantics.
 
 Cooperating Moirai owners use conversation and engine locks through
 shutdown. An unclean or pending conversation is not automatically resumed.

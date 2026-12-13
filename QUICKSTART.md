@@ -18,17 +18,20 @@ For Qwen3.8-27B in Q4_K_M, plan on about 16 GiB of disk for the weights (68 GiB 
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
 make check      # optional: looks for Xcode/Metal and sqlite3
-make            # Qwen, Granite 30B Extended Q4, quantizer, MiniLM and the C gateway
+make            # Qwen (including 512K YaRN Q4), Granite 30B Extended Q4, quantizer, MiniLM and the C gateway
 make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PATH, $MOIRAI_PATH)
 ```
 
 `make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
 from any directory, and the chat client as the command `~/.moirai/bin/moirai-chat` (see section 5; add `~/.moirai/bin`
 to your `PATH` to type just `moirai-chat`). It also installs `~/.moirai/bin/ananke-aot-install`, which installs
-Qwen3.8, Granite 4.2 30B Extended Q4, and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
+Qwen3.8 (ordinary or 512K YaRN), Granite 4.2 30B Extended Q4, and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
 `moirae/README.md`). `granite_all` now includes the Q4_K_M
 `granite-4.2-30b-512k-q4_k_m` profile, whose 512K managed conversations compact
-at 256K and keep at most 278,528 tokens active. `make help` lists everything, including `make app` for the dashboard window. The installation
+at 262,144 and keep at most 278,528 tokens active. The separate
+`qwen3.8-27b-512k-q4_k_m` profile uses the same assets with static YaRN factor 2,
+a 32 GiB KV cache, and the same 262,144-token managed checkpoint boundary.
+`make help` lists everything, including `make app` for the dashboard window. The installation
 also includes `ananke-tui` and `ananke-approvals`. `ananke-tui` is the preferred
 terminal dashboard for the installed supported flow; the Python dashboard is
 retained for legacy model families and reference tooling; see
@@ -70,7 +73,9 @@ Use the native terminal dashboard instead when a window is inconvenient:
 ```
 
 **In the Swift app:** select **default** in the sidebar, open the **Models** tab and press **Install…** beside
-**qwen3.8-27b**. The sheet offers the precisions to make (**Q4_K_M** needs about 21 GiB of memory, so a 32 GiB Mac runs
+**qwen3.8-27b**. For 512K, select **qwen3.8-27b-512k-q4_k_m**; it is a
+separate static-YaRN profile and reuses the ordinary Qwen assets. The ordinary
+sheet offers the precisions to make (**Q4_K_M** needs about 21 GiB of memory, so a 32 GiB Mac runs
 it comfortably and a 24 GiB one only just; FP16 needs about 56 GiB), links to the model's license, which you accept with
 the switch, and a **This Mac** box that checks your free disk space and memory before anything is downloaded. Install
 is disabled when the disk cannot take it. A bar shows the progress, and Cancel requests that the installer stop. The
@@ -80,7 +85,8 @@ Tick **Also install** for `all-MiniLM-L6-v2` (87 MiB, Apache-2.0) if you want hi
 conversation (the dashboard, the terminal, the Moirai client) lets Qwen search its own earlier messages.
 
 **In the terminal dashboard:** press `n` to list the supported models. Press uppercase `I`, enter
-`qwen3.8-27b`, `granite-4.2-30b-512k-q4_k_m`, or `all-MiniLM-L6-v2`, and enter a precision
+`qwen3.8-27b`, `qwen3.8-27b-512k-q4_k_m`,
+`granite-4.2-30b-512k-q4_k_m`, or `all-MiniLM-L6-v2`, and enter a precision
 (`q4_k_m` for Qwen/Granite or `fp32` for MiniLM; blank uses the
 installer default). The native TUI runs preflight, accepts the catalog's Apache-2.0 license on this explicit install
 action, and displays a percentage bar with the current phase and label. Press `x` to cancel, or `q` to cancel and quit.
@@ -91,6 +97,8 @@ download/conversion without Python):
 ```bash
 ~/.moirai/bin/ananke-aot-install qwen3.8-27b --prefix ~/.moirae \
   --precision q4_k_m --accept-license apache-2.0
+~/.moirai/bin/ananke-aot-install qwen3.8-27b-512k-q4_k_m \
+  --prefix ~/.moirae --precision q4_k_m --accept-license apache-2.0
 ~/.moirai/bin/ananke-aot-install granite-4.2-30b-512k-q4_k_m \
   --prefix ~/.moirae --precision q4_k_m --accept-license apache-2.0
 ~/.moirai/bin/ananke-aot-install all-MiniLM-L6-v2 --prefix ~/.moirae \
@@ -105,8 +113,8 @@ python3 ananke/tools/ananke_dash.py preflight default qwen3.8-27b --precision q4
 python3 ananke/tools/ananke_dash.py install default qwen3.8-27b --precision q4_k_m --accept-license apache-2.0
 ```
 
-The dashboard selects `ananke-aot-install` for Qwen3.8, Granite 4.2 30B
-Extended Q4, and MiniLM when the executable is present, and `ananke-admin`
+The dashboard selects `ananke-aot-install` for Qwen3.8 (including its 512K
+profile), Granite 4.2 30B Extended Q4, and MiniLM when the executable is present, and `ananke-admin`
 provides catalog/preflight discovery, progress, and cancellation natively for the
 Swift window and native TUI. The full Python dashboard remains
 the fallback for other models and for installations without the native admin.
@@ -228,8 +236,11 @@ Tips:
 
 - Keep the model the same for a conversation; `/model` switches it and the gateway replays the conversation into the
   new model.
-- Context is limited by the engine build: for Qwen it is chosen when the engine is built, from the Mac's memory and the
-  precision (16K to 256K tokens; a 128 GB Mac gets 256K, see the moirae README), 16K for RWKV-7. A prompt that does not fit is refused with HTTP 400 `context_length_exceeded`.
+- Context is limited by the engine build: ordinary Qwen is chosen from the Mac's
+  memory and precision (16K to 256K tokens; a 128 GB Mac gets 256K), while the
+  separate `qwen3.8-27b-512k-q4_k_m` profile is fixed at 512K with static YaRN
+  and checks compaction at 262,144; RWKV-7 is 16K. See the Moirae README. A
+  prompt that does not fit is refused with HTTP 400 `context_length_exceeded`.
 - While the client works, no other client can use the model: one conversation is open in the gateway at a time. A second
   conversation gets the native `conversation_busy` error (HTTP 409 through the proxy), and the proxy waits/retries according
   to its busy policy before answering HTTP 429 or 503.

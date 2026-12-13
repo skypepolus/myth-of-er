@@ -47,7 +47,9 @@ myth-of-er/
   (`-std=metal4.0`, with its tensor operations), so these Macs may work, but whether they support everything the kernels
   use, and how fast they run, has not been checked. Memory is the other limit: a 27B model in Q4_K_M needs about 21 GiB to
   run (`QUICKSTART.md`). The build chooses the Qwen3.8 context limit from the Mac's memory (16K to 256K tokens, per
-  precision; the moirae README), a rule that has only been run on the machine above, so a Mac with much less than 128 GB
+  precision; the moirae README). The opt-in Qwen3.8 YaRN profile instead fixes
+  its Q4_K_M build at 512K and needs about 48 GiB worst-case mapped memory. This
+  rule has only been run on the machine above, so a Mac with much less than 128 GB
   may need a smaller limit (`QWEN35_27B_CONTEXT=N`) or a smaller model.
 - **Not supported:** Intel Macs. The engines bind shared file mappings straight into GPU buffers
   (`newBufferWithBytesNoCopy`), which relies on the unified memory of Apple silicon, and the Metal 4 kernels need an
