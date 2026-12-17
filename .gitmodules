@@ -7,3 +7,9 @@
 [submodule "ananke"]
 	path = ananke
 	url = git@github.com:skypepolus/ananke.git
+[submodule "proteus"]
+	path = proteus
+	url = git@github.com:skypepolus/proteus.git
+[submodule "proteus-bench"]
+	path = proteus-bench
+	url = git@github.com:skypepolus/proteus-bench.git
