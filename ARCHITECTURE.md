@@ -12,6 +12,7 @@ that are intended to work together.
 | [Ananke](https://github.com/skypepolus/ananke) | Shared wire protocol, chat-template catalog, headers, and AOT conversion tools. |
 | [Moirae](https://github.com/skypepolus/moirae) | Model inference, tokenization and detokenization, native session history, and model-specific backends. |
 | [Moirai](https://github.com/skypepolus/moirai) | Client interfaces, conversation adaptation, session coordination, and MCP client policy and execution. |
+| [Proteus](https://github.com/skypepolus/proteus) | Optional malloc interposer for dashboard-started Moirai gateway and engine processes. |
 
 Moirai and Moirae share Ananke's contract; neither links to the other's
 implementation. Moirai starts configured Moirae programs and communicates
@@ -21,6 +22,11 @@ focused on inference.
 Ananke's native dashboard and installer currently compile Moirai's `src/json.c`
 and `src/buf.c` as build-time helpers. They do not launch a Moirai process and
 have no runtime dependency on the gateway.
+
+Proteus is an optional process-level preload chosen per installation by the
+Ananke dashboard. It changes allocation inside the gateway and inherited engine
+workers without adding a source dependency to Moirae or Moirai. The separately
+started OpenAI proxy remains on the system allocator.
 
 ## Request and inference flow
 

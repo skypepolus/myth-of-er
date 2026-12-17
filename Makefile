@@ -1,6 +1,7 @@
-# Umbrella build, test and install for ananke, moirae and moirai (Apple silicon, macOS with Xcode).
+# Umbrella build, test and install for ananke, moirae, moirai and the optional Proteus allocator
+# (Apple silicon, macOS with Xcode).
 #
-#   make              build the engines (Qwen3.8 and Qwen3.5) and the gateway
+#   make              build the engines (Qwen3.8 and Qwen3.5), gateway and optional allocator
 #   make install      copy them to ~/.moirae and ~/.moirai (see MYTH_OF_ER_HOME, MOIRAE_PATH, MOIRAI_PATH below)
 #   make test         ananke and moirai tests (no model weights needed)
 #   make help         every target
@@ -40,12 +41,13 @@ endif
 CATALOG = ananke/chat_templates.json
 APPDIR ?= $(CURDIR)/build
 
-.PHONY: all engines gateway ananke-admin check install install-default-prompt upgrade check-app-closed upgrade-app uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
+.PHONY: all engines gateway proteus ananke-admin check install install-default-prompt upgrade check-app-closed upgrade-app uninstall test test-ananke test-moirai accept-qwen3-8 venv app install-app clean help
 
-all: engines gateway ananke-admin
+all: engines gateway proteus ananke-admin
 
 help:
 	@echo "make               build the engines ($(ENGINES)) and the gateway"
+	@echo "make proteus       build the allocator available from the dashboard"
 	@echo "make install       install under $(MOIRAE_PREFIX) and $(MOIRAI_PREFIX); seed AGENTS.md once as the prompt"
 	@echo "make upgrade       safely replace runtime programs in an existing installation (data stays)"
 	@echo "make uninstall     remove what install wrote (weights and conversations stay)"
@@ -73,6 +75,9 @@ gateway: check
 	$(MAKE) -C moirai all CC="$(CC)"
 	$(MAKE) -C ananke all CC="$(CC)"
 
+proteus:
+	$(MAKE) -C proteus/posix-mt benchcr CC="$(CC)"
+
 ananke-admin:
 	$(MAKE) -C ananke build/ananke-admin CC="$(CC)"
 
@@ -97,6 +102,8 @@ install: all
 	$(MAKE) -C moirae install PREFIX="$(MOIRAE_PREFIX)"
 	$(MAKE) -C moirai install PREFIX="$(MOIRAI_PREFIX)"
 	$(MAKE) -C ananke install PREFIX="$(MOIRAI_PREFIX)" CC="$(CC)"
+	@mkdir -p "$(MOIRAI_PREFIX)/lib"
+	install -m 644 proteus/posix-mt/libproteus-cr3.dylib "$(MOIRAI_PREFIX)/lib/libproteus-cr3.dylib"
 	@# The dashboard's installer looks for the quantizer here, and the gateway for its chat templates.
 	@if test -x moirae/build/moirae_quantize; then install -m 755 moirae/build/moirae_quantize "$(MOIRAE_PREFIX)/bin/moirae_quantize" && echo "installed $(MOIRAE_PREFIX)/bin/moirae_quantize"; fi
 	@mkdir -p "$(MOIRAI_PREFIX)/share"
@@ -170,6 +177,7 @@ uninstall:
 	rm -f "$(MOIRAE_PREFIX)/bin/moirae_quantize"
 	$(MAKE) -C moirai uninstall PREFIX="$(MOIRAI_PREFIX)"
 	$(MAKE) -C ananke uninstall PREFIX="$(MOIRAI_PREFIX)"
+	rm -f "$(MOIRAI_PREFIX)/lib/libproteus-cr3.dylib"
 	rm -f "$(MOIRAI_PREFIX)/share/chat_templates.json"
 	-rmdir "$(MOIRAI_PREFIX)/share" 2>/dev/null
 
@@ -200,4 +208,5 @@ install-app:
 clean:
 	$(MAKE) -C moirae clean
 	$(MAKE) -C moirai clean
+	$(MAKE) -C proteus/posix-mt clean
 	rm -rf build

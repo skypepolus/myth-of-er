@@ -131,6 +131,9 @@ dashboard does.
 **Gateway** box at the top: choose the default model and
 press **Start**. It starts the gateway with the settings chosen below it (default system prompt, built-in MCP servers),
 and optionally the OpenAI proxy beside it (needed by Continue). It shows
+`Use Proteus for the gateway process tree` is also available there when
+`make install` has installed the interposer. It applies to the next start and
+is inherited by the engine workers; system malloc remains the default.
 `Running on socket ...` and the gateway log. The gateway itself serves a local
 socket. The gateway is detached: it keeps running when you close the dashboard, and the
 dashboard finds it again when you reopen it. In the terminal dashboard, `u` starts a gateway and `h` stops it.
@@ -138,6 +141,7 @@ dashboard finds it again when you reopen it. In the terminal dashboard, `u` star
 **From the command line** (the same thing):
 
 ```bash
+~/.moirai/bin/ananke-admin allocator default proteus  # optional; system switches back
 ~/.moirai/bin/ananke-admin start default --model qwen3.8-27b-q4_k_m --json
 ~/.moirai/bin/ananke-admin log default      # the end of its log
 ~/.moirai/bin/ananke-admin stop default

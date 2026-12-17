@@ -11,13 +11,15 @@ In Plato's *Myth of Er*, the three Moirai spin, measure and cut the thread of ea
 | [ananke](https://github.com/skypepolus/ananke) | Shared library: wire protocol, `moirae_wire.h`, session layout, AOT vocabulary and weight tools | none |
 | [moirae](https://github.com/skypepolus/moirae) | Inference engines: C and Metal backends, input and output frontends for each model | ananke |
 | [moirai](https://github.com/skypepolus/moirai) | Coordinator, interface and UI | ananke |
+| [proteus](https://github.com/skypepolus/proteus) | Optional allocator interposer for the dashboard-started gateway process tree | none |
+| [proteus-bench](https://github.com/skypepolus/proteus-bench) | Allocator benchmark suite | none |
 
 Note the spellings: **moirae** is the engine, **moirai** is the coordinator.
 
 ## How the parts fit
 
 ```
-            moirai (coordinator, UI)
+            moirai (coordinator, UI) <- optional Proteus preload
                   |  wire protocol: pipes and sockets
                   v
    moirae input/output frontends  <->  Metal backend
@@ -27,6 +29,8 @@ Note the spellings: **moirae** is the engine, **moirai** is the coordinator.
 ```
 
 - Dependencies point one way: moirae and moirai depend on ananke; they never depend on each other.
+- Proteus is optional and is selected per installation in the Ananke dashboard. The preload reaches the gateway and
+  its engine workers, but not the separately started OpenAI proxy.
 - moirai drives moirae only through the wire protocol (frontend standard input and output, per-session sockets), never through source.
 - Generated, model-specific token files stay in moirae. The tools that produce them live in ananke.
 
@@ -37,6 +41,8 @@ myth-of-er/
   ananke/      submodule
   moirae/      submodule
   moirai/      submodule
+  proteus/     optional allocator submodule
+  proteus-bench/ allocator benchmarks
 ```
 
 ## Supported machines
@@ -66,13 +72,15 @@ and optional OpenAI-compatible clients. For a desktop UI, see [CHATBOX.md](CHATB
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
-make                 # build Qwen3.8/Qwen3.5, Granite 30B Extended Q4, and the C gateway
+make                 # build Qwen3.8/Qwen3.5, Granite 30B Extended Q4, the C gateway, and Proteus
 make install         # copy them to ~/.moirae and ~/.moirai (MYTH_OF_ER_HOME moves the whole suite; MOIRAE_PATH / MOIRAI_PATH one tree)
 make test            # ananke and moirai tests (no model weights needed; varies with the available machine)
 make help            # every target: all, install, upgrade, uninstall, test, accept-qwen3-8, check, venv, app, install-app, upgrade-app, clean
 ```
 
-`make install` seeds the dashboard's default system prompt from the root
+`make install` also places `libproteus-cr3.dylib` under `.moirai/lib`. The
+Ananke Settings tab can select it for the next gateway start; system malloc
+remains the default. `make install` seeds the dashboard's default system prompt from the root
 `AGENTS.md` once. Later installs and upgrades preserve the user's prompt state,
 including an intentionally cleared prompt.
 
@@ -113,7 +121,7 @@ make -C moirai test CC='xcrun --sdk macosx clang'
 
 ## Versions
 
-Each commit pins a combination of the three components. To move a component forward:
+Each commit pins a combination of the component repositories. To move a component forward:
 
 ```bash
 git -C moirae pull origin main
@@ -132,6 +140,7 @@ The client-facing native protocol carries an explicit version (currently 1; see 
 - Protocol specification: `ananke/docs/PROTOCOL.md`
 - Engine architecture, benchmarks and supported models: `moirae/`
 - Coordinator architecture, configuration and UI: `moirai/`
+- Proteus allocator results and methodology: `proteus/BENCHMARK.md`
 
 ## License
 
