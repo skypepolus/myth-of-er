@@ -19,6 +19,21 @@ Priority now is general usability for end users (see "Deferred").
    suites now disagree. Decide one or the other: match the official four bullets in all three renderers, or keep the
    hardening and encode the deliberate deviation in the oracle tests. Either way `make test` must be green again; until
    then it stops on the oracle suite, which hides the suites after it.
+2. **A reply that reaches the engine's generation ceiling ends without a word, and cannot be continued.** An engine
+   stops a reply at 8,192 generated tokens (`MOIRAE_DEFAULT_GENERATION_LIMIT`; `MOIRAE_QWEN_MAX_GEN_TOKENS` in the
+   backend's environment raises it), a Qwen3.8 reply's reasoning included, and the gateway reports `finish: length`.
+   Neither chat client shows it (`send_turn` in `moirai/src/chat.c` and `_stream` in `moirai/moirai/chat.py` ignore the
+   finish reason): the text stops and the prompt returns. Seen live in `moirai-chat --workspace` on Qwen3.8-27B at the
+   default `xhigh` effort: three replies of a coding session were 8,192 tokens of reasoning from beginning to end, with
+   no answer and no tool call, and each "please resume" opened a new reply that reasoned again from a recapitulation,
+   because a turn cannot continue the reply that was cut. To do: (a) the clients say that a reply was cut and how to
+   go on; (b) a way to continue a cut reply in place (the engine generating on with no new prompt); (c) a setting for
+   the ceiling where a user finds it (the gateway's model entry or the dashboard; today only the environment the
+   gateway is started in), and the same per request (the native `turn` has no limit and the proxy drops an OpenAI
+   `max_tokens`); (d) decide the effort `moirai-chat --workspace` starts with: the proxy already uses `low` for a
+   client that sends tools without choosing one. See
+   [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway).
+
 ## Not yet verified
 
 1. **Idle suspend under real memory pressure.** `pressure_suspend.client_tool_idle_seconds` (a conversation that waits for
@@ -171,7 +186,8 @@ Priority now is general usability for end users (see "Deferred").
     `F_PUNCHHOLE`), logs when it does, and the unit test and a live run (a cache inflated to 15.8 GiB came back to 1.3 GiB on
     resume, which took 2.1 s and answered correctly) show that it works. The cause may be APFS allocating ahead of
     writes under conditions not seen again; if a `Gave back` line appears in a log, note when. The Granite-H engine's own
-    copy of the cache code does not do this.
+    copy of the cache code does not do this. Seen again on 2026-12-18, in sessions of the oracle test and in the
+    temporary caches of killed backends: item 17.
 
 ## Hygiene
 
@@ -196,6 +212,23 @@ Priority now is general usability for end users (see "Deferred").
     do not — have them prefer `../.venv/bin/python3` the same way. Related flake seen on this Mac: an x86_64
     `timeout` wrapper loads the universal `tokenizers` wheel as the wrong slice and the suite aborts; pin the
     interpreter in the test targets rather than relying on `PATH` order alone.
+16. **The Qwen3.8 decode figures are bursts, measured from an agent session.** Every decode row of
+    `moirae/BENCHMARK.md` for the 512K build but the last generates 32 to 96 tokens on a rested machine. As the Mac
+    heats, a long reply is 15% slower after two minutes and more than a third slower after half an hour of generation
+    (thermal pressure level 2 within five minutes), and the
+    rows were measured while VS Code animated an agent session, which takes a fifth of the GPU's accounted time and
+    about 7% of the speed; a terminal that shows the reply takes under 1%
+    (`moirae/PERFORMANCE.md`, "Qwen3.8 decode over a long reply"). Not yet measured: the same rows with a quiet screen,
+    High Power energy mode, and whether pacing a long reply (short pauses) or more cooling keeps it at its first
+    speed; a rest of a minute does bring a new reply back to it.
+    `tests/benchmark_log.py` could take a generation length and record what else used the GPU
+    (`ioreg -r -c IOGPUDeviceUserClient -w0`) and the thermal level.
+17. **Two moirae tests leave gigabytes behind.** `make test_qwen3_5_checkpoint` kills a backend that runs without a
+    checkpoint, and its temporary cache (`/tmp/moirae-kv-<session>-*`, 10 to 16 GiB on disk with the 262K build) then
+    stays: one for each run (the test could point `MOIRAE_TMP` into its own temporary home, which it removes).
+    `make test_qwen3_5_oracle` runs in the real `~/.moirae/session`, where each run leaves seven sessions, one of them
+    with a checkpoint and an `attention.kv` that was allocated in full (16, 16 and 8 GiB in three runs, for 363 tokens:
+    item 13), until the 32 GiB limit evicts it.
 
 ## Later
 

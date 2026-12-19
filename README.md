@@ -94,7 +94,20 @@ git submodule update --init --recursive
 ```
 
 Requirements: Apple silicon Mac (see "Supported machines" above), macOS with full
-Xcode and the Metal toolchain, and no Python runtime for a clean `make install`, `make upgrade`, the
+Xcode (the command-line tools alone are not sufficient), and Xcode's separate
+Metal toolchain component. Recent Xcode installs can have a `metal` shim without
+the component itself. Install or refresh the component, then verify it:
+
+```bash
+xcodebuild -downloadComponent MetalToolchain
+xcrun --sdk macosx metal --version
+xcrun --sdk macosx --find metallib
+make check
+```
+
+If `make check` says "the Metal compiler is missing", the first command is the
+fix; rerun it after an Xcode update if the shims remain but cannot launch.
+No Python runtime is needed for a clean `make install`, `make upgrade`, the
 native dashboard, or Qwen3.8/Granite-30B-Extended/MiniLM native installation. Python is required for
 tests, reference tooling, and legacy model families. Model weights and AOT files
 are generated into `~/.moirae`; see the moirae README for engine-specific tests,

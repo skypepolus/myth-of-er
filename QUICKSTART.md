@@ -4,7 +4,8 @@ This gets a local model answering in the **Moirai client** (`moirai-chat`), a
 terminal chat that can also work on a project as a coding agent. It talks to
 **moirai**, the coordinator, which drives a **moirae** engine on the Mac's GPU.
 
-You need an Apple silicon Mac with full Xcode and its Metal toolchain. Python is not required by `make install`, `make upgrade`,
+You need an Apple silicon Mac with full Xcode (the command-line tools alone are not enough) and
+Xcode's downloadable `MetalToolchain` component. Python is not required by `make install`, `make upgrade`,
 the native dashboard, or the native Qwen3.8/Granite-30B-Extended/MiniLM installers; it remains required for tests, reference tooling and legacy
 model families. Intel Macs are not supported, and
 only one machine (an M5 Max with 128 GB) has been tested: see "Supported machines" in the [README](README.md). The steps are: build the
@@ -20,6 +21,17 @@ cd myth-of-er
 make check      # optional: looks for Xcode/Metal and sqlite3
 make            # Qwen (including 512K YaRN Q4), Granite 30B Extended Q4, quantizer, MiniLM and the C gateway
 make install    # copies them to ~/.moirae/bin and ~/.moirai/bin (or $MOIRAE_PATH, $MOIRAI_PATH)
+```
+
+If `make check` reports that the Metal compiler is missing, or after an Xcode
+update leaves the compiler shims without their payload, install the component
+and verify both command and library:
+
+```bash
+xcodebuild -downloadComponent MetalToolchain
+xcrun --sdk macosx metal --version
+xcrun --sdk macosx --find metallib
+make check
 ```
 
 `make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
@@ -213,12 +225,27 @@ Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leav
 `/tools` and `/quit`. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
 saved to resume later; `--keep` leaves it open.
 
+A reply ends at 8,192 generated tokens, Qwen's reasoning included, and the chat does not yet say that it was cut: a
+reply that stops in the middle of its reasoning and returns to the prompt has reached that ceiling. `--effort low`
+avoids most of it, and `MOIRAE_QWEN_MAX_GEN_TOKENS` in the environment the dashboard is started with raises the ceiling
+(see "A reply that stops in the middle" in [moirai/README.md](moirai/README.md#chat-client-for-a-running-gateway)).
+
 **As a coding agent (Qwen and Granite 4.2 models; Granite-H and RWKV-7 take the tools too, with less reliable calls).** Give the model tools that run on *your* machine, in a project directory, and not
 inside the gateway:
 
 ```bash
 moirai-chat --model qwen3.8-27b-q4_k_m --workspace ~/my-project
 ```
+
+The client remembers that directory for this conversation under `$MOIRAI_PATH/chat/workspaces`
+(`$MOIRAI_PATH` is `~/.moirai` unless the installation says otherwise). A later `moirai-chat --last`, `--resume ID`,
+or `/resume ID` restores it and changes the client's working directory to the project; in the Python reference,
+`/file note.txt` is then relative to that project. `--workspace OTHER` overrides and replaces the remembered path;
+`--no-workspace` clears it and resumes without tools. The read-only choice is remembered too. The saved file is
+private to the client; an exact match of the tool schemas lets the same model session resume from its checkpoint
+instead of replaying the conversation. If the directory was moved or deleted, the client says so and goes on without
+tools rather than silently using a different directory. The directory change belongs to the running client process;
+the shell that started it is unchanged after the client exits.
 
 The model can then read files, search them, edit them and run commands, such as your tests, in that directory. It reads
 by itself; **before an edit it shows you the change, and before a command it shows the command, and asks**: `y` (this
