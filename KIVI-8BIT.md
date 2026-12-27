@@ -275,9 +275,18 @@ One 32K smoke run after increasing the reservation to 524,288 reached
 
 ### Suspend and resume
 
-An opt-in checkpoint at the prefill boundary exits the backend and writes the
-live compressed prefixes, pending token, sampler position, generation cap,
-and history identity to `<session>/attention.kv`. Resume:
+There are two checkpoints:
+
+- `GRNPFL01` is the opt-in, one-shot checkpoint at the prefill boundary. It
+  exits the backend and writes the live compressed prefixes, pending token,
+  sampler position, generation cap, and history identity to
+  `<session>/attention.kv`.
+- `GRNTUR02` is written atomically on a clean backend shutdown after a
+  completed reply. It contains the same live K/V prefixes and sampler state
+  for exactly that history, but no pending reply. The next ordinary resume
+  restores it and pre-fills only the newly appended prompt.
+
+Resume from the prefill checkpoint:
 
 - replays zero prompt tokens;
 - restores 4.45 GB at 32K;
@@ -288,6 +297,14 @@ After a 60-second cooldown, resumed KIVI decode reached 20.05 tok/s and
 439.84 GB/s (71.63%). That was 8.5% slower than direct decode, despite lower
 thermal pressure, so suspend/resume is for releasing memory and stopping
 work, not for improving bandwidth.
+
+The completed-turn format deliberately excludes the session ID from its
+content digest. `moirai.maintenance fork` can therefore clone `history.tokens`,
+`context.meta`, and `attention.kv` with APFS `clonefile()`, give the clone a new
+session ID, and resume every branch from the same K/V state. Parent and child
+checkpoints remain copy-on-write. The first later clean shutdown in each
+branch atomically replaces only its own snapshot. A missing, stale, damaged,
+or unsupported snapshot falls back to ordinary history replay.
 
 ## Benchmark method
 
@@ -378,6 +395,8 @@ They cover:
 - exact Q4_K/Q6_K projection parity;
 - 524,288-token frontend acceptance and 524,289-token rejection;
 - checkpoint digest, corruption, stale use, and zero-replay resume;
+- completed-turn APFS fork resume with identical branch continuations and
+  source-checkpoint isolation;
 - ordinary versus KIVI greedy Q4 continuations;
 - 8K and 32K follow-up retrieval.
 
@@ -408,7 +427,7 @@ They cover:
   [`moirae/engines/granite-4.2/kernels/common/granite_kivi.metal`](moirae/engines/granite-4.2/kernels/common/granite_kivi.metal)
 - Layer-major prefill and engine integration:
   [`moirae/engines/granite-4.2/backend/granite_engine.c`](moirae/engines/granite-4.2/backend/granite_engine.c)
-- Persistent prefill checkpoint:
+- Persistent prefill and completed-turn checkpoints:
   [`moirae/engines/granite-4.2/backend/granite_checkpoint.c`](moirae/engines/granite-4.2/backend/granite_checkpoint.c)
 - CPU parity and rollover tests:
   [`moirae/tests/test_granite_kivi.c`](moirae/tests/test_granite_kivi.c)
