@@ -16,6 +16,10 @@ In Plato's *Myth of Er*, the three Moirai spin, measure and cut the thread of ea
 
 Note the spellings: **moirae** is the engine, **moirai** is the coordinator.
 
+The Granite 4.2 30B implementation, memory layout, measurements and operation
+of the optional tuning-free 8-bit K/V profile are documented in
+[KIVI-8BIT.md](KIVI-8BIT.md).
+
 ## How the parts fit
 
 ```
@@ -72,7 +76,7 @@ and optional OpenAI-compatible clients. For a desktop UI, see [CHATBOX.md](CHATB
 ```bash
 git clone --recurse-submodules https://github.com/skypepolus/myth-of-er.git
 cd myth-of-er
-make                 # build Qwen3.8/Qwen3.5, Granite 30B Extended Q4, the C gateway, and Proteus
+make                 # build Qwen3.8/Qwen3.5, both Granite 30B Extended Q4 profiles, the C gateway, and Proteus
 make install         # copy them to ~/.moirae and ~/.moirai (MYTH_OF_ER_HOME moves the whole suite; MOIRAE_PATH / MOIRAI_PATH one tree)
 make test            # ananke and moirai tests (no model weights needed; varies with the available machine)
 make help            # every target: all, install, upgrade, uninstall, test, accept-qwen3-8, check, venv, app, install-app, upgrade-app, clean

@@ -37,12 +37,21 @@ make check
 `make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
 from any directory, and the chat client as the command `~/.moirai/bin/moirai-chat` (see section 5; add `~/.moirai/bin`
 to your `PATH` to type just `moirai-chat`). It also installs `~/.moirai/bin/ananke-aot-install`, which installs
-Qwen3.8 (ordinary or 512K YaRN), Granite 4.2 30B Extended Q4, and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
-`moirae/README.md`). `granite_all` now includes the Q4_K_M
-`granite-4.2-30b-512k-q4_k_m` profile, whose 512K managed conversations compact
-at 262,144 and keep at most 278,528 tokens active. The separate
+Qwen3.8 (ordinary or 512K YaRN), Granite 4.2 30B Extended Q4, Muse Glimmer 1.5, and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
+`moirae/README.md`). Both the default build and `granite_all` include two Granite
+Extended profiles: `granite-4.2-30b-512k-q4_k_m` (278,528 active tokens, 68 GiB FP16 K/V) and
+`granite-4.2-30b-512k-kivi8-g128-q4_k_m` (524,288 active tokens, 66.03 GiB K/V plus 10 GiB of prefill scratch).
+Install the 30B Q4_K_M weights once and select the desired profile in the gateway.
+Both compact managed conversations in the live session at 262,144 tokens. The separate
 `qwen3.8-27b-512k-q4_k_m` profile uses the same assets with static YaRN factor 2,
 a 32 GiB KV cache, and the same 262,144-token managed checkpoint boundary.
+
+The default build includes both Muse runtimes. Install `muse-glimmer-1.5-30b` once.
+Select `muse-glimmer-1.5-30b-q4_k` for ordinary FP16 K/V or the experimental
+`muse-glimmer-1.5-30b-kivi8-g128-q4_k` for a 6.78 GiB K/V reservation instead of
+13.08 GiB. Both have a 1M context; they share weights, not session state.
+See [Muse KIVI measurements](moirae/PERFORMANCE.md#muse-glimmer-15-kivi-8-g128).
+
 `make help` lists everything, including `make app` for the dashboard window. The installation
 also includes `ananke-tui` and `ananke-approvals`. `ananke-tui` is the preferred
 terminal dashboard for the installed supported flow; the Python dashboard is
@@ -57,7 +66,7 @@ restored by another `make install`. `make upgrade` also leaves prompt state
 untouched and records that an existing installation has already been initialized.
 
 For a later in-place runtime/TUI update, use `make upgrade` with the same `MYTH_OF_ER_HOME`, `MOIRAE_PATH` or `MOIRAI_PATH` values.
-It rebuilds and installs the Granite 30B Extended Q4 profile as part of the
+It rebuilds and installs both Granite 30B Extended Q4 profiles as part of the
 default engine set, along with the Python-free installer. To update an existing
 Swift dashboard app too, stop the app and use `make upgrade-app`.
 It requires an existing installation and refuses while a gateway is running, then rebuilds and replaces only installed
@@ -98,8 +107,10 @@ conversation (the dashboard, the terminal, the Moirai client) lets Qwen search i
 
 **In the terminal dashboard:** press `n` to list the supported models. Press uppercase `I`, enter
 `qwen3.8-27b`, `qwen3.8-27b-512k-q4_k_m`,
-`granite-4.2-30b-512k-q4_k_m`, or `all-MiniLM-L6-v2`, and enter a precision
-(`q4_k_m` for Qwen/Granite or `fp32` for MiniLM; blank uses the
+`granite-4.2-30b-512k-q4_k_m`, `granite-4.2-30b-512k-kivi8-g128-q4_k_m`,
+`muse-glimmer-1.5-30b`, `muse-glimmer-1.5-30b-kivi8-g128-q4_k`,
+or `all-MiniLM-L6-v2`, and enter a precision
+(`q4_k_m` for Qwen/Granite, `q4_k` for Muse or `fp32` for MiniLM; blank uses the
 installer default). The native TUI runs preflight, accepts the catalog's Apache-2.0 license on this explicit install
 action, and displays a percentage bar with the current phase and label. Press `x` to cancel, or `q` to cancel and quit.
 
@@ -220,8 +231,11 @@ client has additional interactive commands and event handling.)
 The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or
 `$MOIRAI_PATH/run/moirai.sock`; `--home PATH` uses `PATH/.moirai/run/moirai.sock`, and `--socket PATH` names another).
 The chat deliberately does not read `$MYTH_OF_ER_HOME`. There is no HTTP mode; remote clients use the proxy. Type a message and press
-Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
-`--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
+Return. Qwen3.5/3.8, Granite 4.2, DeepSeek R1 and Muse Glimmer show reasoning in gray on a color terminal.
+`--hide-reasoning` hides it in live replies, `/history` and resumed conversations without changing what the model
+generates or what the gateway saves. `--no-think` turns thinking off on Qwen3.5/3.8 and Granite 4.2;
+`--effort low` requests shorter reasoning on Qwen3.8.
+`/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
 `/tools` and `/quit`. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
 saved to resume later; `--keep` leaves it open.
 
@@ -268,9 +282,11 @@ Tips:
 - Keep the model the same for a conversation; `/model` switches it and the gateway replays the conversation into the
   new model.
 - Context is limited by the engine build: ordinary Qwen is chosen from the Mac's
-  memory and precision (16K to 256K tokens; a 128 GB Mac gets 256K), while the
-  separate `qwen3.8-27b-512k-q4_k_m` profile is fixed at 512K with static YaRN
-  and checks compaction at 262,144; RWKV-7 is 16K. See the Moirae README. A
+  memory and precision (16K to 256K tokens; a 128 GB Mac gets 256K). The
+  `qwen3.8-27b-512k-q4_k_m` and
+  `granite-4.2-30b-512k-kivi8-g128-q4_k_m` profiles are fixed at 512K and
+  compact managed conversations at 262,144; `/compact` can checkpoint either
+  profile earlier. RWKV-7 is 16K. See the Moirae README. A
   prompt that does not fit is refused with HTTP 400 `context_length_exceeded`.
 - While the client works, no other client can use the model: one conversation is open in the gateway at a time. A second
   conversation gets the native `conversation_busy` error (HTTP 409 through the proxy), and the proxy waits/retries according

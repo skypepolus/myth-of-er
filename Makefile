@@ -24,11 +24,11 @@ MOIRAI_PREFIX ?= $(if $(MOIRAI_PATH),$(MOIRAI_PATH),$(SUITE_HOME)/.moirai)
 ANANKE_PREFIX ?= $(if $(ANANKE_HOME),$(ANANKE_HOME),$(SUITE_HOME)/.ananke)
 SEED_DEFAULT_PROMPT ?= 1
 
-# moirae's targets to build. The Qwen engines build every precision; the Granite 30B Extended profile is Q4_K_M;
+# moirae's targets to build. The Qwen engines build every precision; both Granite 30B Extended profiles use Q4_K_M;
 # moirae_quantize makes Q4_K_M weights from FP16, and minilm is the embedder of history search. muse_all builds
-# the Muse Glimmer frontends and backend, so a default install carries its programs (its weights still arrive
-# only through ananke-aot-install, like every engine's).
-ENGINES ?= qwen3_5_all qwen3_5_512k_q4_k_m qwen3_5_v35_all granite_30b_512k_q4_k_m moirae_quantize minilm muse_all
+# the ordinary Muse Glimmer runtime. Its optional KIVI runtime shares the same installed Q4_K assets.
+ENGINES ?= qwen3_5_all qwen3_5_512k_q4_k_m qwen3_5_v35_all granite_30b_512k_q4_k_m \
+	granite_30b_512k_kivi8_g128_q4_k_m moirae_quantize minilm muse_all muse_kivi8_g128_q4_k
 
 # Bare `cc` may lack the macOS SDK headers; the Xcode compiler through xcrun always has them.
 ifeq ($(origin CC),default)
@@ -113,7 +113,8 @@ install: all
 	$(MAKE) --no-print-directory install-default-prompt
 	@echo
 	@echo "Installed. Native weights are installed from $(MOIRAI_PREFIX)/bin/ananke-tui (Models n, install I)."
-	@echo "For Granite 30B Extended without the dashboard: $(MOIRAI_PREFIX)/bin/ananke-aot-install granite-4.2-30b-512k-q4_k_m --prefix $(MOIRAE_PREFIX) --precision q4_k_m --accept-license apache-2.0"
+	@echo "Granite 30B Q4 assets are shared by both installed Extended runtimes; install them with either:"
+	@echo "  $(MOIRAI_PREFIX)/bin/ananke-aot-install granite-4.2-30b-512k-kivi8-g128-q4_k_m --prefix $(MOIRAE_PREFIX) --precision q4_k_m --accept-license apache-2.0"
 	@echo "Start a gateway with: $(MOIRAI_PREFIX)/bin/moirai --discover > moirai.json && $(MOIRAI_PREFIX)/bin/moirai --config moirai.json"
 	@echo "Chat with it: $(MOIRAI_PREFIX)/bin/moirai-chat (native socket; add $(MOIRAI_PREFIX)/bin to your PATH to type just moirai-chat)"
 	@echo "For an OpenAI-compatible client, start the proxy: $(MOIRAI_PREFIX)/bin/moirai-proxy --port 8888"
