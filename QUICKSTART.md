@@ -231,8 +231,11 @@ client has additional interactive commands and event handling.)
 The chat finds a gateway started from the dashboard by its socket (`~/.moirai/run/moirai.sock`, or
 `$MOIRAI_PATH/run/moirai.sock`; `--home PATH` uses `PATH/.moirai/run/moirai.sock`, and `--socket PATH` names another).
 The chat deliberately does not read `$MYTH_OF_ER_HOME`. There is no HTTP mode; remote clients use the proxy. Type a message and press
-Return; the reply streams, with Qwen's reasoning dimmed (`--hide-reasoning` leaves it out, `--no-think` skips it, and
-`--effort low` keeps it short). `/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
+Return. Qwen3.5/3.8, Granite 4.2, DeepSeek R1 and Muse Glimmer show reasoning in gray on a color terminal.
+`--hide-reasoning` hides it in live replies, `/history` and resumed conversations without changing what the model
+generates or what the gateway saves. `--no-think` turns thinking off on Qwen3.5/3.8 and Granite 4.2;
+`--effort low` requests shorter reasoning on Qwen3.8.
+`/help` lists the commands: `/list`, `/new`, `/resume`, `/history`, `/model`, `/title`,
 `/tools` and `/quit`. `/quit` (or Ctrl-D) releases the conversation in the gateway, and it stays
 saved to resume later; `--keep` leaves it open.
 
