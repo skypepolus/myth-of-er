@@ -12,6 +12,10 @@ residual-window design ([paper](https://arxiv.org/abs/2402.02750)). This
 implementation uses 8-bit groups of 128 rather than the paper's original
 lower-bit configurations.
 
+The [experimental Muse profile](moirae/README.md#muse-kivi-8-g128) uses the
+same quantization on global layers only. Its grouped attention, code order,
+prefill and checkpoint layout differ from Granite's.
+
 | Property | `granite-30b-512k` | `granite-30b-512k-kivi8-g128` |
 | --- | ---: | ---: |
 | Managed context | 524,288 | 524,288 |
@@ -102,9 +106,9 @@ group with an unstable one-token range.
 
 ## Physical layout
 
-The shared definitions are in
-[`moirae/include/granite_kivi.h`](moirae/include/granite_kivi.h) and the
-Metal block types are in
+The block type and quantization helpers are in
+[`moirae/include/kivi_g128.h`](moirae/include/kivi_g128.h). Granite's layout and kernels are in
+[`moirae/include/granite_kivi.h`](moirae/include/granite_kivi.h) and
 [`moirae/engines/granite-4.2/kernels/common/granite_kivi.metal`](moirae/engines/granite-4.2/kernels/common/granite_kivi.metal).
 
 For each layer in each of the K and V planes:

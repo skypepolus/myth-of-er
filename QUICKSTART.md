@@ -37,7 +37,7 @@ make check
 `make install` also puts the gateway's chat-template catalog in `~/.moirai/share`, where the installed gateway finds it
 from any directory, and the chat client as the command `~/.moirai/bin/moirai-chat` (see section 5; add `~/.moirai/bin`
 to your `PATH` to type just `moirai-chat`). It also installs `~/.moirai/bin/ananke-aot-install`, which installs
-Qwen3.8 (ordinary or 512K YaRN), Granite 4.2 30B Extended Q4, and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
+Qwen3.8 (ordinary or 512K YaRN), Granite 4.2 30B Extended Q4, Muse Glimmer 1.5, and MiniLM without a Python process. Other models have their own engine targets (`make ENGINES=granite_all`, or see
 `moirae/README.md`). Both the default build and `granite_all` include two Granite
 Extended profiles: `granite-4.2-30b-512k-q4_k_m` (278,528 active tokens, 68 GiB FP16 K/V) and
 `granite-4.2-30b-512k-kivi8-g128-q4_k_m` (524,288 active tokens, 66.03 GiB K/V plus 10 GiB of prefill scratch).
@@ -45,6 +45,13 @@ Install the 30B Q4_K_M weights once and select the desired profile in the gatewa
 Both compact managed conversations in the live session at 262,144 tokens. The separate
 `qwen3.8-27b-512k-q4_k_m` profile uses the same assets with static YaRN factor 2,
 a 32 GiB KV cache, and the same 262,144-token managed checkpoint boundary.
+
+The default build includes both Muse runtimes. Install `muse-glimmer-1.5-30b` once.
+Select `muse-glimmer-1.5-30b-q4_k` for ordinary FP16 K/V or the experimental
+`muse-glimmer-1.5-30b-kivi8-g128-q4_k` for a 6.78 GiB K/V reservation instead of
+13.08 GiB. Both have a 1M context; they share weights, not session state.
+See [Muse KIVI measurements](moirae/PERFORMANCE.md#muse-glimmer-15-kivi-8-g128).
+
 `make help` lists everything, including `make app` for the dashboard window. The installation
 also includes `ananke-tui` and `ananke-approvals`. `ananke-tui` is the preferred
 terminal dashboard for the installed supported flow; the Python dashboard is
@@ -101,8 +108,9 @@ conversation (the dashboard, the terminal, the Moirai client) lets Qwen search i
 **In the terminal dashboard:** press `n` to list the supported models. Press uppercase `I`, enter
 `qwen3.8-27b`, `qwen3.8-27b-512k-q4_k_m`,
 `granite-4.2-30b-512k-q4_k_m`, `granite-4.2-30b-512k-kivi8-g128-q4_k_m`,
+`muse-glimmer-1.5-30b`, `muse-glimmer-1.5-30b-kivi8-g128-q4_k`,
 or `all-MiniLM-L6-v2`, and enter a precision
-(`q4_k_m` for Qwen/Granite or `fp32` for MiniLM; blank uses the
+(`q4_k_m` for Qwen/Granite, `q4_k` for Muse or `fp32` for MiniLM; blank uses the
 installer default). The native TUI runs preflight, accepts the catalog's Apache-2.0 license on this explicit install
 action, and displays a percentage bar with the current phase and label. Press `x` to cancel, or `q` to cancel and quit.
 
