@@ -106,21 +106,10 @@ Priority now is general usability for end users (see "Deferred").
    a compaction after an idle suspend (item 3) may now use the live-session summary: check that the coordinator takes that
    path for a resumed session.
 
-7. **No progress is shown while a long prompt is prefilled.** A resume or a big first prompt can take minutes with nothing
-   on screen. `context.meta` (the shared session metadata) has no progress field: the engine keeps `processed_history_end`
-   in a local variable and advances it in chunks of `Q35_MAX_TOKENS` (2,048 tokens), synchronizing after each. Add an
-   atomic "tokens processed" counter to the metadata struct (as `history_epoch` was added: `struct_size` says what a reader
-   may use) and store it after each chunk; the start and end offsets already give the total. The gateway reads it about
-   twice a second while a request waits for its first output (it already reads `context.meta` at fixed offsets) and
-   publishes a `prefill` gateway event on `events.subscribe` (the proxy may expose it as an SSE comment); `moirai-chat` and the
-   dashboard show "12,288 of 31,000 tokens, about 40 s left". A compaction already reports its progress (phases, the run
-   being summarized, the pieces of the summary written; `compaction_progress` events and SSE comments); what is left is
-   the prefill of the new session, which it reports as "the new session reads the summary" without a count. The overhead is nothing measurable: one relaxed atomic store
-   per chunk (no syscall, no `msync`) and a small read twice a second. Limits: the bar moves once per chunk (every 4 to 11
-   s at the measured speeds; finer steps would mean smaller chunks and less throughput, so smooth with an estimate); it
-   does not cover the model load and weight page-in before the prefill (add a phase); the time per token rises with
-   context, so a constant-rate estimate runs fast; each engine has its own prefill loop, so Qwen3.8 first. Still useful
-   once the persistent cache above exists, for a first big prompt or a replay.
+7. **Long prompt progress.** The engines report completed prefill and replay work through the output frontend without
+   changing `context.meta`. Both gateways stream the counts to `moirai-chat` and the proxies.
+   Left: publish them on `events.subscribe` for the dashboard, distinguish model loading from prefill, and consider
+   a time estimate that accounts for the rising cost per token as the context grows.
 
 8. **The memory-based context limit: what is left.** Done: moirae's Makefile compiles a limit chosen per precision from the
    Mac's memory (16K to 256K, `moirae/tools/qwen_context.py`) into the backend and into that precision's own session tools
