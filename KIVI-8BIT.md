@@ -1,61 +1,111 @@
-# Granite 4.2 30B KIVI-8
+# KIVI-8 G128 for Granite 4.2 and Muse Glimmer 1.5
 
 ## Summary
 
-`granite_30b_512k_kivi8_g128_q4_k_m` is the optional Granite 4.2 30B
-Extended profile that keeps a 524,288-token active K/V cache with
-asymmetric 8-bit quantization. It uses the ordinary Q4_K_M model weights;
-there is no weight conversion, calibration file, or fine-tuning.
+KIVI-8 compresses the **key/value cache**, not the model weights. The two
+30B engines adapt [KIVI's asymmetric quantization and residual windows](https://arxiv.org/abs/2402.02750)
+to 8-bit codes and groups of 128. Switching cache profiles requires no
+new weight conversion, calibration or fine-tuning.
 
-The profile is inspired by KIVI's tuning-free asymmetric quantization and
-residual-window design ([paper](https://arxiv.org/abs/2402.02750)). This
-implementation uses 8-bit groups of 128 rather than the paper's original
-lower-bit configurations.
+| Gateway model ID | Global K/V | Active tokens | Managed compaction | K/V reservation |
+| --- | --- | ---: | ---: | ---: |
+| `granite-4.2-30b-512k-q4_k_m` | FP16 | 278,528 | 262,144 | 68 GiB |
+| `granite-4.2-30b-512k-kivi8-g128-q4_k_m` | KIVI-8 | **524,288** | 262,144 | **66.03125 GiB** |
+| `muse-glimmer-1.5-30b-q4_k` | FP16 | 1,048,576 | 524,288 | 13.08 GiB |
+| `muse-glimmer-1.5-30b-kivi8-g128-q4_k` | KIVI-8 | 1,048,576 | 524,288 | **6.78 GiB** |
 
-The [experimental Muse profile](moirae/README.md#muse-kivi-8-g128) uses the
-same quantization on global layers only. Its grouped attention, code order,
-prefill and checkpoint layout differ from Granite's.
+- **[Granite Extended](#granite-42-30b-extended)** shares Q4_K_M weights.
+  KIVI expands the active window to the full 512K managed context, but
+  reserves another 10 GiB for prefill. The ordinary 68 GiB cache covers
+  fewer positions; an FP16 cache at 512K would need 128 GiB.
+- **[Muse Glimmer](#muse-glimmer-15-30b)** shares Q4_K text weights and
+  the vision tower. Its experimental KIVI profile reduces the reservation
+  by 48.1% at the **same** context length. Discovery lists FP16 K/V first.
 
-| Property | `granite-30b-512k` | `granite-30b-512k-kivi8-g128` |
-| --- | ---: | ---: |
-| Managed context | 524,288 | 524,288 |
-| Active engine context | 278,528 | **524,288** |
-| Managed compaction trigger | 262,144 | 262,144 |
-| Active K/V mapping | 68 GiB | **66.03125 GiB** |
-| FP16 cache equivalent at 512K | 128 GiB | 128 GiB |
-| Extra prefill staging | small chunk | 10 GiB |
-| Model weights | shared Q4_K_M | shared Q4_K_M |
+Active tokens include the prompt and generated reply. Managed compaction
+is a Moirai policy, not a standalone engine limit. Reservations are not
+measurements of resident memory or occupied disk space.
 
-The 50% Moirai compaction boundary is an in-memory managed-conversation
-policy. It does not limit standalone prompts: the KIVI engine accepts all
-524,288 active tokens.
+## Prefill and replay progress
+
+Before the first reply token, `moirai-chat` updates one terminal line
+about once a second as GPU work completes. Redirected output gets separate
+lines. For example:
+
+```text
+[prefilling 2048/8192 tokens (25.0%)]
+[replaying 4096/8192 tokens (50.0%)]
+```
+
+These are two different cases:
+
+- **Prefilling** means the engine is reading new input. It can appear
+  after a successful checkpoint restore without any history replay.
+- **Replaying** means the engine is reading previously stored history,
+  or the gateway has rendered the conversation into a fresh prompt. The
+  latter can start at offset zero, for example after switching profiles.
+
+`total` is the work left at submission, excluding the restored prefix.
+`current` counts completed work in token-equivalents, including completed
+layers within a batch. `100 * current / total` measures prefill work, not
+context occupancy, time remaining or a safe checkpoint offset. A short
+prompt may finish without a progress frame.
+
+The C and Python gateways start a **10-second inactivity timer** when the engine accepts
+the prompt. There is no overall limit on time to first token (TTFT) or
+reply duration. An increasing count for the same total or a nonempty
+text or control token renews the timer. Zero, repeated or decreasing counts
+and partial frames do not. `reply_timeout` can shorten this window; older
+values such as `1800` cannot extend it. Startup, queueing and tool execution
+have separate limits.
+
+If the gateway reports `timed out waiting for the reply: no progress for 10 seconds`,
+it saw no qualifying update during that interval. The gateway stops the
+stalled engine without committing the partial reply. Check that the engine,
+output frontend, gateway and chat client were upgraded together. An older
+engine can be doing work without reporting it.
+
+The [frontend protocol](ananke/docs/PROTOCOL.md#reading-replies) uses
+`SI current/total SUB` for new input and `SO current/total SUB` for replay.
+The [native gateway](moirai/NATIVE_PROTOCOL.md#73-events) sends `progress`
+events separately from assistant text. Streaming proxies preserve them as
+`: moirai-progress` comments.
+
+In M5 Max gateway checks, Granite KIVI sent 17 prefill updates for 6,920
+tokens before the first reply piece at 18.97 seconds. Muse KIVI sent 22
+replay updates for 4,429 tokens before the first piece at 20.83 seconds.
+Both finished normally. With the engine deliberately silent, both gateways
+timed out in about 10 seconds, before the first token or mid-reply.
 
 ## Why KIVI-8 works here
 
-Granite 4.2 30B uses grouped-query attention:
+Both models use grouped-query attention, but the amount of history read
+per generated token differs substantially:
 
-| Dimension | Value |
-| --- | ---: |
-| Transformer layers | 64 |
-| Hidden width | 4,096 |
-| Query heads | 32 |
-| Key/value heads | 8 |
-| Query heads per KV head | 4 |
-| Coordinates per head | 128 |
-| K/V values per layer/token | 1,024 |
-| Vocabulary | 100,352 |
+| Dimension | Granite 4.2 30B | Muse Glimmer 1.5 30B |
+| --- | ---: | ---: |
+| Transformer layers | 64 | 52 |
+| Global / sliding layers | 64 / 0 | 13 / 39 |
+| Hidden width | 4,096 | 6,656 |
+| Query heads | 32 | 32 |
+| Key/value heads | 8 | 2 |
+| Query heads per KV head | 4 | 16 |
+| Coordinates per head | 128 | 128 |
+| Values per K or V row per layer | 1,024 | 256 |
+| Vocabulary | 100,352 | 202,048 |
 
-An ordinary FP16 K/V cache therefore stores:
+Granite's ordinary FP16 K/V cache stores:
 
 ```text
 2 * 64 * 1,024 * 2 bytes = 262,144 bytes per token
 ```
 
-That is 256 KiB per token, or 128 GiB at 524,288 tokens. The largest part
-of 32K-and-longer decode is reading this cache repeatedly across all layers.
+That is 256 KiB per token, or 128 GiB at 524,288 tokens. Muse's global
+history grows by only 13 KiB per token in FP16; its local rings stop
+growing after 2,048 positions. Compressing history therefore saves much
+more decode traffic on Granite at the same length.
 
-The KIVI profile stores the same eight KV heads, but quantizes the two
-streams asymmetrically:
+Both profiles quantize the global layers' two streams asymmetrically:
 
 - **Keys:** one affine group per channel over 128 consecutive positions.
 - **Values:** one affine group per position and KV head over 128 channels.
@@ -83,10 +133,9 @@ x'   = minimum + step * code
 A constant group has `step = 0`; all of its codes are zero and every value
 reconstructs to the minimum.
 
-Quantization is performed at runtime after RoPE. There is no channel
-calibration, learned scale table, weight conversion, or fine-tuning. Native
-attention folds key scales into queries and value scales into softmax weights,
-so it does not materialize an FP16 K/V history during decode.
+Granite quantizes keys after RoPE. Muse quantizes global keys after
+per-head normalization; its global layers do not use RoPE. Neither
+profile materializes the entire history in FP16 during decode.
 
 ## Residual windows
 
@@ -104,7 +153,9 @@ K and V keep 128-token FP16 residuals:
 This preserves exact current-token handling and avoids compressing a partial
 group with an unstable one-token range.
 
-## Physical layout
+## Granite 4.2 30B Extended
+
+### Physical layout
 
 The block type and quantization helpers are in
 [`moirae/include/kivi_g128.h`](moirae/include/kivi_g128.h). Granite's layout and kernels are in
@@ -142,7 +193,7 @@ At steady state, the profile reserves approximately 132.0625 KiB of K/V
 mapping per token across all 64 layers, versus 256 KiB for FP16. That is a
 48.413% mapping reduction at the same 512K capacity.
 
-## Live decode traffic
+### Live decode traffic
 
 The bandwidth benchmark counts only the active cache rows, rather than the
 full reserved mapping. For `n` preceding tokens:
@@ -156,21 +207,23 @@ live_KV_bytes =
 
 Here `codes` includes K and V; four metadata bytes are counted for each
 128-code group. The residual is FP16 in both planes. At 32,758 preceding
-tokens the first decode step reads about 4.443 GiB of live K/V.
+tokens the first decode step reads about 4.443 GB (4.138 GiB) of live K/V.
 
 Weight traffic is counted separately as 17,486,661,888 bytes per generated
 token: the actual AOT tensors plus one embedding row, excluding file padding
 and the rest of the embedding table.
 
-## Native prefill
+### Native prefill
 
 The compressed cache is not expanded wholesale.
 
 1. The prompt is copied to immutable token-ID storage once.
 2. Each transformer layer expands only its own prior compressed K/V into
    dense staging buffers.
-3. The incoming prompt is processed in chunks for that layer.
-4. Hidden and normalized activation state is transferred between chunks.
+3. The incoming prompt is processed in chunks of up to 2,048 tokens by
+   default (`MOIRAE_GRANITE_PREFILL_CHUNK`).
+4. For multi-chunk prompts, hidden and normalized activations are saved
+   for the next layer.
 5. Complete groups are packed after the whole submitted prompt has attended
    to exact FP16 K/V within the prompt.
 6. The next layer starts.
@@ -178,11 +231,26 @@ The compressed cache is not expanded wholesale.
 This layer-major design retains exact in-prompt prefill attention without
 allocating a 512K dense cache for every layer at once. At full active
 capacity the two dense per-layer staging buffers occupy 2 GiB, and the
-hidden/normalized backing store occupies 8 GiB. Other activation buffers and
-the Q4_K_M weights bring the tested dashboard estimate to 95.5 GiB including
-weights.
+hidden/normalized backing store occupies 8 GiB. The dashboard estimates
+95.5 GiB in total, including weights and other activations.
 
-## Native decode
+Because [Granite KIVI prefill](moirae/engines/granite-4.2/backend/granite_engine.c)
+visits the entire prompt once per layer, finishing a chunk does not mean
+those tokens have passed through all 64 layers. For `N` pending tokens,
+`L` fully processed layers and `R` rows finished in the next layer:
+
+```text
+current = floor((L * N + R) / 64)
+total   = N
+```
+
+For example, after 16 layers of an 8,192-token prompt, `current` is 2,048.
+The backend counts work after Metal completes it, not when commands enter
+the queue. This gives intermediate updates without reducing the prompt
+chunk size. The ordinary Granite profile instead processes all layers of
+one chunk before moving to the next.
+
+### Native decode
 
 The decode kernel operates directly on packed data:
 
@@ -199,7 +267,7 @@ attention. K is flushed when the residual reaches a complete 128-position
 group. V's oldest raw row is evicted only after the query that must see it
 has completed.
 
-## 512K context and compaction
+### 512K context and compaction
 
 The engine and Moirai use different limits deliberately:
 
@@ -217,12 +285,12 @@ unchanged.
 Standalone sessions do not receive that policy and can use the full 512K
 window. Moirai does not force the backend to stop generation at 50%.
 
-## Quality results
+### Quality results
 
 KIVI is lossy. It must be compared with an ordinary cache of the same model
 and weights.
 
-### Granite 4.2 8B reference study
+#### Granite 4.2 8B reference study
 
 An isolated PyTorch/MPS implementation evaluated the 8-bit G128 variant:
 
@@ -236,7 +304,7 @@ An isolated PyTorch/MPS implementation evaluated the 8-bit G128 variant:
 That study was on Granite 8B and is useful evidence for the quantization
 policy, but it is not a quality proof for the native 30B backend.
 
-### Granite 4.2 30B native Q4
+#### Granite 4.2 30B native Q4
 
 The Metal Q4_K_M backend was compared with ordinary Granite 4.2 30B
 Extended:
@@ -252,7 +320,7 @@ The profile has not been evaluated on a full-model 512K prompt. Its 512K
 support is a capacity and correctness-capability result, not a claim that
 arbitrarily old 512K information is recovered perfectly.
 
-## Bandwidth results
+### Bandwidth results
 
 The target was 66% of the M5 Max's rated 614 decimal GB/s:
 
@@ -260,8 +328,8 @@ The target was 66% of the M5 Max's rated 614 decimal GB/s:
 405.24 GB/s
 ```
 
-Paired 96-token measurements on an Apple M5 Max, 40 GPU cores, 128 GiB
-unified memory:
+Medians of three pairs of 96-token runs on an Apple M5 Max, 40 GPU cores,
+128 GiB unified memory, 2026-12-26:
 
 | Active prompt | Cache mode | Decode | Effective bandwidth | Rated utilization |
 | ---: | --- | ---: | ---: | ---: |
@@ -279,12 +347,15 @@ One 32K smoke run after increasing the reservation to 524,288 reached
 
 ### Suspend and resume
 
-There are two checkpoints:
+Both Granite Extended profiles use `<session>/attention.kv` for two
+distinct checkpoint types:
 
-- `GRNPFL01` is the opt-in, one-shot checkpoint at the prefill boundary. It
-  exits the backend and writes the live compressed prefixes, pending token,
-  sampler position, generation cap, and history identity to
-  `<session>/attention.kv`.
+- `GRNPFL01` is the opt-in, one-shot checkpoint at the prefill boundary.
+  `--suspend-after-prefill` suppresses progress frames, saves the live K/V
+  prefixes, pending token, sampler position, generation cap and history
+  identity, then exits without a reply. Restart with `--resume-prefill`
+  and the same session ID **without resubmitting the prompt**. An invalid
+  pending checkpoint fails explicitly. It is not a fork point.
 - `GRNTUR02` is written atomically on a clean backend shutdown after a
   completed reply. It contains the same live K/V prefixes and sampler state
   for exactly that history, but no pending reply. The next ordinary resume
@@ -307,10 +378,12 @@ content digest. `moirai.maintenance fork` can therefore clone `history.tokens`,
 `context.meta`, and `attention.kv` with APFS `clonefile()`, give the clone a new
 session ID, and resume every branch from the same K/V state. Parent and child
 checkpoints remain copy-on-write. The first later clean shutdown in each
-branch atomically replaces only its own snapshot. A missing, stale, damaged,
-or unsupported snapshot falls back to ordinary history replay.
+branch atomically replaces only its own snapshot. A missing, stale, damaged
+or unsupported **completed-turn** snapshot falls back to history replay.
+The interactive [`/fork` command](moirai/README.md#session-ownership-and-handoff)
+reports `copy-on-write state` or `replay fallback`.
 
-## Benchmark method
+### Benchmark method
 
 Build from the Moirae directory with seed 21:
 
@@ -346,15 +419,103 @@ This is modeled useful bandwidth, not a hardware DRAM counter. It does not
 credit prefill traffic, repeated loads, scratch buffers, or unused reserved
 cache.
 
-## Build, install, and dashboard
+## Muse Glimmer 1.5 30B
 
-Build the runtime:
+### Packed attention and memory
 
-```sh
-make -C moirae granite_30b_512k_kivi8_g128_q4_k_m
+Only the 13 global layers use KIVI. The 39 local layers keep their
+2,048-token FP16 rings and rotary positions. They occupy 78 MiB in either
+profile. Each global K or V plane per layer starts with a 65,536-byte
+FP16 tail. A packed group spans both KV heads and takes `2 * 16,896`
+bytes. At 1,048,576 positions the reservation is:
+
+```text
+FP16: 78 MiB + 13 * 2 * 1,048,576 * 256 * 2       = 14,040,432,640 bytes
+KIVI: 78 MiB + 13 * 2 * (65,536 + 8,192 * 33,792) =  7,280,918,528 bytes
 ```
 
-Install the shared 30B assets through either Extended installer ID:
+Unlike Granite KIVI, Muse processes a chunk through all 52 layers before
+starting the next chunk (up to 2,048 tokens by default). Each global layer
+attends to the current chunk's FP16 rows before packing them. Earlier
+chunks of that same prompt can already be quantized. This avoids
+full-prompt staging. Progress counts finished chunks plus the completed
+fraction of the current chunk's 52 layers.
+
+Split and flash attention read adjacent channels from packed history
+directly, preserving Muse's attention scale and sigmoid output gate.
+During single-token decode, each local KV head serves two workgroups of
+eight queries. Global attention keeps all 16 queries together and uses up
+to 256 ranges. Multi-token splits retain the 128-range cap. The optimized
+profile also shares Granite's word-level Q4_K unpacking.
+
+### Checkpoints, forks and rollback
+
+Muse KIVI keeps its live GPU cache separate from its durable checkpoint:
+
+- `attention.kv` starts with `MUSKV801`. For each completed group `g`
+  (numbered from zero), the engine appends `K[g]` and, when `g > 0`,
+  `V[g-1]` for each global layer. The newest values are still in FP16.
+- After syncing the sealed groups, the engine atomically publishes
+  `mamba.state`. It records the covered history and digest, local rings,
+  global FP16 tails and any partially packed V block. Restarts verify the
+  covered prefix and ignore unfinished appends beyond it.
+
+A state-assisted `/fork` needs **both files** as well as `history.tokens`
+and `context.meta`. Keep the same profile for the parent and child: shared
+weights do not make FP16 and KIVI checkpoints interchangeable. If a client
+tool call is rejected, Muse can restore the pre-prompt rings, tails, partial
+V block, digest and sampler state in process. A visual turn or an unavailable
+rollback checkpoint can still require canonical replay.
+
+### Muse performance and quality
+
+The direct comparison used an Apple M5 Max, 128 GiB, Metal 4, on 2026-12-29,
+before the progress reporting change. Both profiles used the same Q4_K
+weights and matching input histories. Decode rates and reply times are
+medians from four alternating pairs per length, with a 37-token follow-up
+and 96 greedy output tokens.
+
+| Measurement | 8K FP16 | 8K KIVI | 32K FP16 | 32K KIVI |
+| --- | ---: | ---: | ---: | ---: |
+| Initial prefill, one run (s) | 39.35 | 38.56 | 161.18 | 164.47 |
+| Live decode (tok/s) | 29.99 | **30.59** | 27.75 | **28.55** |
+| First reply after restart (s) | 6.70 | **4.37** | 7.56 | **5.26** |
+| Checkpoint before cloning (MiB) | 183.53 | **133.25** | 493.90 | **293.29** |
+
+The 8,310- and 32,756-token checkpoints were restored without replay.
+Restart timing runs from launching the backend on a fresh APFS clone to
+receiving the complete reply, not just the first token. Live decode was
+measured after a lookup in the same running backend. Its gains were **2.0%
+and 2.9%**, not the 30-35% reduction in first-reply time after restart.
+The [separate tuning study](moirae/PERFORMANCE.md#muse-kivi-single-token-decode)
+compares two KIVI builds, not KIVI against FP16.
+
+Allocated checkpoint space (`st_blocks * 512` for both files) fell by
+27.4% and 40.6%. Measure this before cloning: after an APFS clone the
+sparse FP16 file can report its full allocation, including shared blocks. A smaller cache
+reservation did not imply a smaller macOS process footprint after restore:
+at 32K it was about 619 MiB for FP16 versus 923 MiB for KIVI.
+
+Both profiles passed all six parcel lookups and both ATEM tool-call checks.
+The 32K report matched token for token. The first 8K report after restart
+diverged at generated token 51. KIVI is not a bit-exact substitute for FP16.
+
+## Build, install, and dashboard
+
+The root default build includes both KIVI runtimes and their ordinary
+counterparts. To build just the two KIVI runtimes from the repository root:
+
+```sh
+make -C moirae granite_30b_512k_kivi8_g128_q4_k_m muse_kivi8_g128_q4_k
+```
+
+For a first suite installation use `make install`. To update an existing
+installation, stop the gateway, run `make upgrade` with the same installation
+paths, then restart the gateway and chat client. See the
+[quickstart](QUICKSTART.md#1-build-the-programs).
+
+Install assets once per model family. Skip the corresponding command if
+the ordinary profile's assets are already installed:
 
 ```sh
 ~/.moirai/bin/ananke-aot-install \
@@ -362,33 +523,43 @@ Install the shared 30B assets through either Extended installer ID:
   --prefix ~/.moirae \
   --precision q4_k_m \
   --accept-license apache-2.0
+
+~/.moirai/bin/ananke-aot-install \
+  muse-glimmer-1.5-30b-kivi8-g128-q4_k \
+  --prefix ~/.moirae \
+  --precision q4_k \
+  --accept-license apache-2.0
 ```
 
-The root default build already includes KIVI:
-
-```sh
-make
-make install
-make upgrade
-```
-
-The Ananke dashboard lists
-`granite-4.2-30b-512k-kivi8-g128-q4_k_m` as an installable model and as a
-gateway default-model choice. Both Granite profiles share the same 30B
-Q4_K_M weights, tokenizer, and vocabulary.
+The Muse installer ID above is an alias for `muse-glimmer-1.5-30b`.
+The Ananke dashboard distinguishes installed assets from `runtime_available`.
+Each profile needs its own backend, frontends, session tools and Metal
+library before the gateway can discover it. Select the desired gateway ID
+from the [summary](#summary).
 
 ## Tests
 
-Relevant targets:
+From the repository root:
 
 ```sh
 make -C moirae test_granite_kivi
 make -C moirae test_granite_kivi_oracle
 make -C moirae test_granite_checkpoint
 make -C moirae test_input_protocol
+make -C moirae test_muse_kivi test_muse_frontends test_qwen_output
+make -C moirae MUSE_KIVI8_G128=1 test_muse_checkpoint test_muse_oracle
 ```
 
-They cover:
+The kernel and frontend checks do not require full model weights. The
+checkpoint and oracle checks use installed model assets. Rebuild with
+normal sampling after the greedy and fixed-seed tests before installing:
+
+```sh
+make -C moirae granite_30b_512k_q4_k_m granite_30b_512k_kivi8_g128_q4_k_m \
+  muse_all muse_kivi8_g128_q4_k
+```
+
+The engine checks cover:
 
 - affine packing and reconstruction;
 - constant, non-integer, and boundary groups;
@@ -396,34 +567,50 @@ They cover:
 - many split ranges and uneven final groups;
 - independent double-precision attention;
 - Metal 4 and legacy prefill;
-- exact Q4_K/Q6_K projection parity;
+- Muse Q4_K projection parity and local attention after a ring wrap;
 - 524,288-token frontend acceptance and 524,289-token rejection;
 - checkpoint digest, corruption, stale use, and zero-replay resume;
 - completed-turn APFS fork resume with identical branch continuations and
   source-checkpoint isolation;
-- ordinary versus KIVI greedy Q4 continuations;
-- 8K and 32K follow-up retrieval.
+- Muse rollback across a save, prefill progress within a batch and the
+  final context position with synthetic attention;
+- Granite greedy continuations and Muse text, tool and multimodal oracles.
+
+With the gateway and proxy built, check the prefill/replay distinction and
+the inactivity timer in both gateways:
+
+```sh
+cd moirai
+python3 -m unittest \
+  tests.test_native.NativeTests.test_replay_progress_reaches_both_native_gateways \
+  tests.test_native.NativeTests.test_newly_rendered_history_is_replay_but_its_next_turn_is_prefill \
+  tests.test_native.NativeTests.test_only_advancing_replay_counts_extend_the_reply_deadline
+```
 
 ## Limitations
 
 - Quantization is lossy; full replies can diverge even when benchmark
   continuations and retrieval cases pass.
-- A complete 524,288-token model prefill and generation-quality evaluation
-  has not been measured.
-- The 66.03125 GiB cache and 10 GiB prefill staging are in addition to the
-  weights and smaller activations. The dashboard estimates 95.5 GiB.
+- The final-slot checks are not full-model quality or throughput measurements
+  at 524,288 tokens for Granite or 1,048,576 tokens for Muse.
+- Granite's 66.03125 GiB cache and 10 GiB prefill staging are in addition
+  to the weights and smaller activations. The dashboard estimates 95.5 GiB.
 - Bandwidth is machine-specific. The 40-range split and Metal kernel shape
   were selected on an M5 Max.
 - Sustained replies will be slower than these short 96-token samples as the
   machine warms.
 - Current Moirai and the dashboard use the 50% managed compaction policy;
   changing the engine's active capacity alone does not disable compaction.
-- A checkpoint saved by the former 278,528-slot KIVI build is intentionally
-  rejected by the 524,288-slot build.
+- A checkpoint saved by the former 278,528-slot Granite KIVI build is
+  intentionally rejected by the 524,288-slot build.
 
 ## Source map
 
-- Geometry, live traffic and C ABI:
+- Shared [G128 block layout and quantization](moirae/include/kivi_g128.h)
+  and [completed-work reporting](moirae/include/prefill_progress.h)
+- [C gateway inactivity timer](moirai/src/coord.c) and
+  [Python counterpart](moirai/moirai/coordinator.py)
+- Granite geometry, live traffic and C ABI:
   [`moirae/include/granite_kivi.h`](moirae/include/granite_kivi.h)
 - Host packing and decode dispatch:
   [`moirae/engines/granite-4.2/backend/granite_kivi.c`](moirae/engines/granite-4.2/backend/granite_kivi.c)
@@ -437,5 +624,10 @@ They cover:
   [`moirae/tests/test_granite_kivi.c`](moirae/tests/test_granite_kivi.c)
 - Paired bandwidth benchmark:
   [`moirae/tests/benchmark_granite_kivi.py`](moirae/tests/benchmark_granite_kivi.py)
+- Muse [packing](moirae/engines/muse-glimmer/kernels/muse_kivi.metal),
+  [attention](moirae/engines/muse-glimmer/kernels/muse_glimmer.metal),
+  [dispatch](moirae/engines/muse-glimmer/backend/muse_forward.c) and
+  [checkpoint I/O and rollback](moirae/engines/muse-glimmer/backend/muse_engine.c)
 - Detailed performance history:
-  [`moirae/PERFORMANCE.md`](moirae/PERFORMANCE.md#granite-42-30b-extended-kivi-8-g128)
+  [Granite](moirae/PERFORMANCE.md#granite-42-30b-extended-kivi-8-g128)
+  and [Muse](moirae/PERFORMANCE.md#muse-glimmer-15-kivi-8-g128)
