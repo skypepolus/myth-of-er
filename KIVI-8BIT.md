@@ -1,9 +1,9 @@
-# KIVI-8 G128 for Granite 4.2 and Muse Glimmer 1.5
+# KIVI-8 G128 for Granite 4.2, Muse Glimmer 1.5 and Qwen3.8
 
 ## Summary
 
-KIVI-8 compresses the **key/value cache**, not the model weights. The two
-30B engines adapt [KIVI's asymmetric quantization and residual windows](https://arxiv.org/abs/2402.02750)
+KIVI-8 compresses the **key/value cache**, not the model weights. These
+engines adapt [KIVI's asymmetric quantization and residual windows](https://arxiv.org/abs/2402.02750)
 to 8-bit codes and groups of 128. Switching cache profiles requires no
 new weight conversion, calibration or fine-tuning.
 
@@ -13,6 +13,8 @@ new weight conversion, calibration or fine-tuning.
 | `granite-4.2-30b-512k-kivi8-g128-q4_k_m` | KIVI-8 | **524,288** | 262,144 | **66.03125 GiB** |
 | `muse-glimmer-1.5-30b-q4_k` | FP16 | 1,048,576 | 524,288 | 13.08 GiB |
 | `muse-glimmer-1.5-30b-kivi8-g128-q4_k` | KIVI-8 | 1,048,576 | 524,288 | **6.78 GiB** |
+| `qwen3.8-27b-512k-q4_k_m` | FP16 | 524,288 | 262,144 | 32 GiB |
+| `qwen3.8-27b-512k-kivi8-g128-q4_k_m` | KIVI-8 | 524,288 | 262,144 | **16.5078125 GiB** |
 
 - **[Granite Extended](#granite-42-30b-extended)** shares Q4_K_M weights.
   KIVI expands the active window to the full 512K managed context, but
@@ -21,6 +23,10 @@ new weight conversion, calibration or fine-tuning.
 - **[Muse Glimmer](#muse-glimmer-15-30b)** shares Q4_K text weights and
   the vision tower. Its experimental KIVI profile reduces the reservation
   by 48.1% at the **same** context length. Discovery lists FP16 K/V first.
+- **[Qwen3.8 YaRN 512K](#qwen38-27b-yarn-512k)** shares Q4_K_M weights,
+  vocabulary and vision assets with ordinary Qwen3.8. Only its 16 full-attention
+  layers use KIVI; the 48 DeltaNet layers are unchanged. This experimental
+  profile saves 48.4% of the K/V reservation, not of total model memory.
 
 Active tokens include the prompt and generated reply. Managed compaction
 is a Moirai policy, not a standalone engine limit. Reservations are not
@@ -79,20 +85,21 @@ timed out in about 10 seconds, before the first token or mid-reply.
 
 ## Why KIVI-8 works here
 
-Both models use grouped-query attention, but the amount of history read
+All three models use grouped-query attention, but the amount of history read
 per generated token differs substantially:
 
-| Dimension | Granite 4.2 30B | Muse Glimmer 1.5 30B |
-| --- | ---: | ---: |
-| Transformer layers | 64 | 52 |
-| Global / sliding layers | 64 / 0 | 13 / 39 |
-| Hidden width | 4,096 | 6,656 |
-| Query heads | 32 | 32 |
-| Key/value heads | 8 | 2 |
-| Query heads per KV head | 4 | 16 |
-| Coordinates per head | 128 | 128 |
-| Values per K or V row per layer | 1,024 | 256 |
-| Vocabulary | 100,352 | 202,048 |
+| Dimension | Granite 4.2 30B | Muse Glimmer 1.5 30B | Qwen3.8 27B |
+| --- | ---: | ---: | ---: |
+| Decoder layers | 64 | 52 | 64 |
+| Global / sliding attention layers | 64 / 0 | 13 / 39 | 16 / 0 |
+| Recurrent layers | 0 | 0 | 48 |
+| Hidden width | 4,096 | 6,656 | 5,120 |
+| Query heads | 32 | 32 | 24 |
+| Key/value heads | 8 | 2 | 4 |
+| Query heads per KV head | 4 | 16 | 6 |
+| Coordinates per head | 128 | 128 | 256 |
+| Values per K or V row per layer | 1,024 | 256 | 1,024 |
+| Vocabulary | 100,352 | 202,048 | 248,320 |
 
 Granite's ordinary FP16 K/V cache stores:
 
@@ -104,11 +111,13 @@ That is 256 KiB per token, or 128 GiB at 524,288 tokens. Muse's global
 history grows by only 13 KiB per token in FP16; its local rings stop
 growing after 2,048 positions. Compressing history therefore saves much
 more decode traffic on Granite at the same length.
+Qwen's 16 full-attention layers need 64 KiB per position in FP16; its
+DeltaNet recurrent state does not grow with context length.
 
-Both profiles quantize the global layers' two streams asymmetrically:
+The profiles quantize the global layers' two streams asymmetrically:
 
 - **Keys:** one affine group per channel over 128 consecutive positions.
-- **Values:** one affine group per position and KV head over 128 channels.
+- **Values:** one affine group per position and 128-channel block within a KV head.
 
 K quantization follows the temporal axis because nearby positions of one
 channel have a useful shared range. V quantization follows the channel axis
@@ -133,9 +142,9 @@ x'   = minimum + step * code
 A constant group has `step = 0`; all of its codes are zero and every value
 reconstructs to the minimum.
 
-Granite quantizes keys after RoPE. Muse quantizes global keys after
-per-head normalization; its global layers do not use RoPE. Neither
-profile materializes the entire history in FP16 during decode.
+Granite and Qwen quantize keys after RoPE. Muse quantizes global keys after
+per-head normalization; its global layers do not use RoPE. None of the
+profiles materializes the entire history in FP16 during decode.
 
 ## Residual windows
 
@@ -444,9 +453,13 @@ fraction of the current chunk's 52 layers.
 Split and flash attention read adjacent channels from packed history
 directly, preserving Muse's attention scale and sigmoid output gate.
 During single-token decode, each local KV head serves two workgroups of
-eight queries. Global attention keeps all 16 queries together and uses up
-to 256 ranges. Multi-token splits retain the 128-range cap. The optimized
-profile also shares Granite's word-level Q4_K unpacking.
+eight queries. Global single-token attention uses eight-query scalar groups
+below 8K positions, then a matrix-unit path that processes all 16 queries
+together. Both use up to 256 ranges; multi-token splits retain the 128-range
+cap. The matrix path computes FP32 softmax weights, splits each into high/low
+FP16 components for the matrix products, and accumulates in FP32. It reuses
+the existing partials and merge, without changing cache or checkpoint formats.
+The profile also shares Granite's word-level Q4_K unpacking.
 
 ### Checkpoints, forks and rollback
 
@@ -500,13 +513,178 @@ Both profiles passed all six parcel lookups and both ATEM tool-call checks.
 The 32K report matched token for token. The first 8K report after restart
 diverged at generated token 51. KIVI is not a bit-exact substitute for FP16.
 
-## Build, install, and dashboard
+## Qwen3.8-27B YaRN 512K
 
-The root default build includes both KIVI runtimes and their ordinary
-counterparts. To build just the two KIVI runtimes from the repository root:
+### Layout and attention
+
+`qwen3.8-27b-512k-kivi8-g128-q4_k_m` is a separate experimental profile,
+not a new weight conversion or the discovery default. It preserves the
+ordinary 512K profile's static YaRN factor 2, correction range 14-22 and
+attention multiplier 1.069314718. The active context and managed compaction
+threshold remain 524,288 and 262,144 tokens respectively.
+
+Only the 16 full-attention layers change. Each has four KV heads of 256
+coordinates, split into eight 128-channel blocks per temporal group.
+Each K or V plane starts with a 262,144-byte FP16 tail and reserves 4,096
+packed groups of `8 * 16,896` bytes:
+
+```text
+FP16: 16 * 2 * 524,288 * 1,024 * 2              = 34,359,738,368 bytes
+KIVI: 16 * 2 * (262,144 + 4,096 * 8 * 16,896)   = 17,725,128,704 bytes
+```
+
+This is 32 GiB versus 16.5078125 GiB, including 8 MiB of FP16 tails:
+48.41% less K/V reservation. Weights, DeltaNet state, activation buffers
+and the vision tower are additional allocations.
+
+Qwen processes a chunk through all 64 layers before the next chunk. Full
+attention reads earlier packed history and the incoming chunk's FP16 K/V,
+then packs completed K groups and expired V rows. Split and flash attention
+dequantize on demand; the six query heads per KV head retain the ordinary
+attention scale and sigmoid gate. The 48 DeltaNet layers and multimodal
+position handling are unchanged.
+
+### Checkpoints, forks and rollback
+
+The live packed cache is separate from the durable files:
+
+- `attention.kv` starts with `Q35KV801`. Completed group `g` appends `K[g]`
+  and, for `g > 0`, `V[g-1]` for each full-attention layer.
+- After syncing those immutable groups, `mamba.state` is atomically replaced.
+  It holds DeltaNet and convolution state, FP16 K/V tails and the partial V
+  block. Its fingerprint covers the packed prefix, recurrent/tail state,
+  model, weights, context and token history.
+- Restart verifies both files before resuming. A damaged or incompatible
+  checkpoint reports replay instead of using the wrong cache.
+
+An APFS state-assisted fork clones both files with `history.tokens` and
+`context.meta`. Parent and child can independently resume the same profile;
+FP16 and KIVI checkpoints are **not interchangeable** despite shared weights.
+In-process rejection rollback restores the tails, partial V block, digest,
+DeltaNet state and sampler. As with ordinary Qwen, durable checkpoints are
+for text-only prefixes; image/video history can require replay.
+
+### Initial FP16-cache comparison
+
+Before the decode tuning below, on Apple M5 Max, 128 GiB, 2026-12-30.
+Both profiles used identical Q4_K_M
+weights and token histories, a 35-token follow-up and 96 greedy output
+tokens. Decode rates are medians of two alternating pairs, each resumed
+from a private APFS clone with a 60-second cooldown. Thermal pressure was
+nominal before and after every measured reply.
+
+| Restored prefix | FP16 decode (tok/s) | KIVI decode (tok/s) | FP16 checkpoint (MiB) | KIVI checkpoint (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 8,683 | 29.29 | 28.36 | 692.38 | 434.01 |
+| 34,795 | 26.63 | 24.66 | 2,324.38 | 1,275.51 |
+
+KIVI was **3.2% and 7.4% slower**, respectively. The initial implementation
+saved memory but did not demonstrate a decode speedup. These are
+96-token bursts, not sustained long-reply rates. Checkpoint
+allocation (`st_blocks * 512`, both files, measured before cloning) fell
+by 37.3% and 45.1%; that is not a resident-memory or process-footprint result.
+
+All four paired 96-token continuations had identical token hashes. Both
+profiles also recalled the code word placed near the beginning at both
+lengths. These are small regression checks, not a general quality guarantee:
+KIVI is lossy, and no full-model 512K quality or throughput run has been made.
+
+Reproduce from the Moirae directory, using existing Qwen3.8 assets:
 
 ```sh
-make -C moirae granite_30b_512k_kivi8_g128_q4_k_m muse_kivi8_g128_q4_k
+make qwen3_5_512k_q4_k_m qwen3_5_512k_kivi8_g128_q4_k_m \
+  SAMPLING=-DMOIRAE_TEMPERATURE=0
+python3 tests/benchmark_qwen_kivi.py \
+  --repetitions 508 2044 --trials 2 --tokens 96 --cooldown 60
+```
+
+The benchmark isolates sessions and disables disk-cache eviction only inside
+its temporary root. It verifies zero-replay restore, matching primed histories,
+the cache profile and 512K context limit, and reports exact reply-token hashes.
+It does not alter the live installation.
+
+## Cooled 32K bandwidth benchmark
+
+The common benchmark uses **32,768 tokens at decode start**, 96 generated
+tokens and each model's normal sampling settings with seed 21. It tokenizes
+the real native prompt, adjusts the follow-up to the exact context, and
+requires a checkpoint restore rather than replay. Every measured run starts
+from a fresh private APFS clone after at least 60 seconds of cooling.
+Thermal pressure must be nominal both before and after the reply.
+
+The target is **460.5 decimal GB/s**, 75% of the M5 Max's 614 GB/s rating.
+This is **modeled useful read bandwidth**, not a hardware DRAM counter:
+
+```text
+useful bytes/token = active weight tensor payload + live K/V read payload
+                  + fixed local-ring or recurrent-state reads
+bandwidth          = useful bytes/token * generated tokens / decode seconds
+```
+
+Measured on 2026-12-30, medians of three cooled runs per engine:
+
+| KIVI engine | Decode (tok/s) | Useful bandwidth (GB/s) | Rated utilization | Three-run range |
+| --- | ---: | ---: | ---: | ---: |
+| Granite 4.2 30B Extended | 22.86 | 501.45 | **81.67%** | 80.99-81.67% |
+| Muse Glimmer 1.5 30B | 30.72 | 467.69 | **76.17%** | 75.90-76.51% |
+| Qwen3.8 27B YaRN 512K | 27.41 | 460.52 | **75.00%** | 74.98-75.07% |
+
+All three nominal medians meet the target. **Qwen is borderline:** one
+run fell just below 75%, and its median has essentially no headroom at
+the backend log timer's millisecond precision. This is not a guarantee
+of a 75% floor on every run.
+
+All nine runs started at exactly 32,768 tokens and generated 96 tokens,
+with nominal thermal pressure before and after. Each model's three
+reply-token hashes matched its preserved pre-tuning baseline. The
+numerical kernels, checkpoint/rollback/fork tests, and all seven installed
+Muse oracle cases passed their existing criteria, including the established
+near-tie oracle case. Synthetic Muse attention also passed at the last
+1M-context position; this is not a full-model 1M quality test.
+
+Weights exclude AOT padding and the unused embedding table, but include one
+embedding row and the output projection. K/V counts codes, affine parameters
+and the FP16 residuals actually attended. Muse includes its fixed local rings;
+Qwen includes one read of DeltaNet/convolution state. Writes, activation
+traffic, repeated loads, checkpoint I/O and prefill are not credited. The
+backends' older aggregate `GB/s` log fields are not used for this comparison.
+
+Qwen caches K scales across each temporal group, reconstructs V in vectors,
+and unrolls the packed value loop. Single-token decode can use 256 ranges
+inside the existing eight-token partials budget. Its KIVI build also reuses
+Granite's word-wise Q4_K GEMV; ordinary Qwen builds and Q6_K decoding keep
+their previous paths. Muse's long-context global decode uses matrix units
+as described above.
+
+From the Moirae directory in a full suite checkout:
+
+```sh
+make granite_30b_512k_kivi8_g128_q4_k_m muse_kivi8_g128_q4_k \
+  qwen3_5_512k_kivi8_g128_q4_k_m build/bpe_tokenize_cli \
+  SAMPLING=-DMOIRAE_SEED=21
+work=$(mktemp -d /tmp/moirae-kivi-32k.XXXXXX)
+for engine in granite muse qwen; do
+  python3 tests/benchmark_kivi_decode.py --engine "$engine" --work "$work" --prepare
+  python3 tests/benchmark_kivi_decode.py --engine "$engine" --work "$work" \
+    --trials 3 --tokens 96 --cooldown 60
+done
+```
+
+The private work directory retains its primed checkpoints for later runs.
+`--reference RUNTIME_DIRECTORY` alternates preserved and candidate runtimes;
+`--runtime` selects a candidate outside the default build directory. JSON
+output records exact context, sampling, thermal state, bytes, throughput and
+reply-token hashes. These are cooled bursts, not sustained long-reply results.
+Normal sampling builds should be restored before installing.
+
+## Build, install, and dashboard
+
+The root default build includes all three KIVI runtimes and their ordinary
+counterparts. To build just the KIVI runtimes from the repository root:
+
+```sh
+make -C moirae granite_30b_512k_kivi8_g128_q4_k_m muse_kivi8_g128_q4_k \
+  qwen3_5_512k_kivi8_g128_q4_k_m
 ```
 
 For a first suite installation use `make install`. To update an existing
@@ -529,9 +707,16 @@ the ordinary profile's assets are already installed:
   --prefix ~/.moirae \
   --precision q4_k \
   --accept-license apache-2.0
+
+~/.moirai/bin/ananke-aot-install \
+  qwen3.8-27b-512k-kivi8-g128-q4_k_m \
+  --prefix ~/.moirae \
+  --precision q4_k_m \
+  --accept-license apache-2.0
 ```
 
 The Muse installer ID above is an alias for `muse-glimmer-1.5-30b`.
+The Qwen installer ID is an alias for the existing `qwen3.8-27b` assets.
 The Ananke dashboard distinguishes installed assets from `runtime_available`.
 Each profile needs its own backend, frontends, session tools and Metal
 library before the gateway can discover it. Select the desired gateway ID
@@ -548,6 +733,7 @@ make -C moirae test_granite_checkpoint
 make -C moirae test_input_protocol
 make -C moirae test_muse_kivi test_muse_frontends test_qwen_output
 make -C moirae MUSE_KIVI8_G128=1 test_muse_checkpoint test_muse_oracle
+make -C moirae test_qwen3_5_kivi test_qwen3_5_kivi_checkpoint
 ```
 
 The kernel and frontend checks do not require full model weights. The
@@ -556,7 +742,8 @@ normal sampling after the greedy and fixed-seed tests before installing:
 
 ```sh
 make -C moirae granite_30b_512k_q4_k_m granite_30b_512k_kivi8_g128_q4_k_m \
-  muse_all muse_kivi8_g128_q4_k
+  muse_all muse_kivi8_g128_q4_k \
+  qwen3_5_512k_q4_k_m qwen3_5_512k_kivi8_g128_q4_k_m
 ```
 
 The engine checks cover:
@@ -574,6 +761,8 @@ The engine checks cover:
   source-checkpoint isolation;
 - Muse rollback across a save, prefill progress within a batch and the
   final context position with synthetic attention;
+- Qwen packed append chunk invariance, partial-block rollback across group
+  boundaries, cold APFS fork resume and corrupt-cache replay;
 - Granite greedy continuations and Muse text, tool and multimodal oracles.
 
 With the gateway and proxy built, check the prefill/replay distinction and

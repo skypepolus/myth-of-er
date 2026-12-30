@@ -16,8 +16,8 @@ In Plato's *Myth of Er*, the three Moirai spin, measure and cut the thread of ea
 
 Note the spellings: **moirae** is the engine, **moirai** is the coordinator.
 
-The Granite 4.2 30B implementation, memory layout, measurements and operation
-of the optional tuning-free 8-bit K/V profile are documented in
+The Granite 4.2 30B, Muse Glimmer 1.5 and Qwen3.8 YaRN 512K implementations,
+memory layouts and measurements of the optional tuning-free 8-bit K/V profiles are documented in
 [KIVI-8BIT.md](KIVI-8BIT.md).
 
 Conversation fork eligibility, engine checkpoint cloning, and SQLite recall
