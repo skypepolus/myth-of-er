@@ -20,6 +20,9 @@ The Granite 4.2 30B implementation, memory layout, measurements and operation
 of the optional tuning-free 8-bit K/V profile are documented in
 [KIVI-8BIT.md](KIVI-8BIT.md).
 
+Conversation fork eligibility, engine checkpoint cloning, and SQLite recall
+index preservation are documented in [COW-FORK.md](COW-FORK.md).
+
 ## How the parts fit
 
 ```
