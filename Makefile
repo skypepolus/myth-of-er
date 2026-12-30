@@ -27,7 +27,7 @@ SEED_DEFAULT_PROMPT ?= 1
 # moirae's targets to build. The Qwen engines build every precision; both Granite 30B Extended profiles use Q4_K_M;
 # moirae_quantize makes Q4_K_M weights from FP16, and minilm is the embedder of history search. muse_all builds
 # the ordinary Muse Glimmer runtime. Its optional KIVI runtime shares the same installed Q4_K assets.
-ENGINES ?= qwen3_5_all qwen3_5_512k_q4_k_m qwen3_5_v35_all granite_30b_512k_q4_k_m \
+ENGINES ?= qwen3_5_all qwen3_5_512k_q4_k_m qwen3_5_512k_kivi8_g128_q4_k_m qwen3_5_v35_all granite_30b_512k_q4_k_m \
 	granite_30b_512k_kivi8_g128_q4_k_m moirae_quantize minilm muse_all muse_kivi8_g128_q4_k
 
 # Bare `cc` may lack the macOS SDK headers; the Xcode compiler through xcrun always has them.
