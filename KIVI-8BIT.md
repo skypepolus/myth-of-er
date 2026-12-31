@@ -463,9 +463,9 @@ The profile also shares Granite's word-level Q4_K unpacking.
 For Metal 4 prefill batches of at least 256 tokens, it also shares the
 Q4_K/Q4_K_M whole-matrix predecode path: one Q4 matrix is expanded to a
 253.5 MiB private FP16 scratch buffer and then used by the direct MPP
-product. On the M5 family, Muse's predecoded product uses a 128×32
-token/output tile by default; `MOIRAE_QWEN_F16_PREFILL_TILE=64x64`
-selects the prior tile.
+product. On the M5 family, Q4_K and Q4_K_M predecoded products use a
+128×32 token/output tile by default;
+`MOIRAE_QWEN_F16_PREFILL_TILE=64x64` selects the prior tile.
 Smaller batches use the 128×32 weight-stationary tile from 64 tokens
 upward. These paths are prefill-only; one-token decode continues to use
 the Muse GEMV.
