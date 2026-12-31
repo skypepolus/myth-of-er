@@ -573,7 +573,10 @@ attention reads earlier packed history and the incoming chunk's FP16 K/V,
 then packs completed K groups and expired V rows. Split and flash attention
 dequantize on demand; the six query heads per KV head retain the ordinary
 attention scale and sigmoid gate. The 48 DeltaNet layers and multimodal
-position handling are unchanged.
+position handling are unchanged. Prefill uses 2,048-token chunks below 8K
+and 8,192-token chunks for longer submissions;
+`MOIRAE_QWEN_PREFILL_CHUNK` overrides the automatic boundary from 1 to
+8,192.
 
 ### Checkpoints, forks and rollback
 
