@@ -576,7 +576,8 @@ attention scale and sigmoid gate. The 48 DeltaNet layers and multimodal
 position handling are unchanged. Prefill uses 2,048-token chunks below 8K
 and 8,192-token chunks for longer submissions;
 `MOIRAE_QWEN_PREFILL_CHUNK` overrides the automatic boundary from 1 to
-8,192.
+8,192. One-token decode uses at most 64 split ranges by default;
+`MOIRAE_QWEN_KIVI_SPLIT_RANGES` permits diagnostic caps from 1 to 256.
 
 ### Checkpoints, forks and rollback
 
@@ -655,18 +656,17 @@ useful bytes/token = active weight tensor payload + live K/V read payload
 bandwidth          = useful bytes/token * generated tokens / decode seconds
 ```
 
-Measured on 2026-12-30, medians of three cooled runs per engine:
+Measured on 2026-12-31, medians of cooled runs per engine:
 
 | KIVI engine | Decode (tok/s) | Useful bandwidth (GB/s) | Rated utilization | Three-run range |
 | --- | ---: | ---: | ---: | ---: |
-| Granite 4.2 30B Extended | 22.86 | 501.45 | **81.67%** | 80.99-81.67% |
-| Muse Glimmer 1.5 30B | 30.72 | 467.69 | **76.17%** | 75.90-76.51% |
-| Qwen3.8 27B YaRN 512K | 27.41 | 460.52 | **75.00%** | 74.98-75.07% |
+| Granite 4.2 30B Extended | 22.78 | 499.67 | **81.38%** | 81.21-81.50% |
+| Muse Glimmer 1.5 30B | 30.71 | 467.54 | **76.15%** | 76.10-76.17% |
+| Qwen3.8 27B YaRN 512K | 27.42 | 460.65 | **75.02%** | 74.09-75.15% |
 
-All three nominal medians meet the target. **Qwen is borderline:** one
-run fell just below 75%, and its median has essentially no headroom at
-the backend log timer's millisecond precision. This is not a guarantee
-of a 75% floor on every run.
+All three nominal medians meet the target. **Qwen remains borderline:** its
+median has 0.024% headroom and one run fell below 75%. This is a median
+bandwidth result, not a guarantee of a 75% floor on every run.
 
 All nine runs started at exactly 32,768 tokens and generated 96 tokens,
 with nominal thermal pressure before and after. Each model's three
