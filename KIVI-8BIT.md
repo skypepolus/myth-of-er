@@ -738,6 +738,21 @@ thermal pressure before and after each run. The fixed reference workload is
 26.283512692736 TB, yielding **473.6 GB/s or 77.13% of 614 GB/s**.
 The candidate path's lower modeled traffic was 13.39968454656 TB.
 
+The same fixed-traffic definition applied to the current 32K profiles gives
+the following target-context status:
+
+| KIVI engine | Current prefill shape | 64×64 reference bytes | Latest 32K time | Effective bandwidth | 75% result |
+| --- | --- | ---: | ---: | ---: | --- |
+| Muse Glimmer 1.5 30B | 128×32, 4K chunks | 26.2835 TB | 55.499 s median | **473.6 GB/s (77.13%)** | pass |
+| Granite 4.2 30B Extended | 128×64, 4K chunks | 29.7295 TB | 78.666 s | **377.9 GB/s (61.55%)** | not met |
+| Qwen3.8 27B YaRN 512K | 128×48, 8K chunks | 25.1631 TB | 79.632 s | **316.0 GB/s (51.47%)** | not met |
+
+Granite and Qwen are diagnostic target-context runs, not three-run medians.
+The 75% prefill requirement is therefore **not yet achieved across all KIVI
+engines**. Tile, chunk, attention-sharing and 128×128 experiments that were
+slower or failed parity were removed; [the Moirae performance log](moirae/PERFORMANCE.md)
+records their exact results.
+
 From the Moirae directory with a greedy Muse build:
 
 ```sh
