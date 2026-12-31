@@ -444,7 +444,7 @@ KIVI: 78 MiB + 13 * 2 * (65,536 + 8,192 * 33,792) =  7,280,918,528 bytes
 ```
 
 Unlike Granite KIVI, Muse processes a chunk through all 52 layers before
-starting the next chunk (up to 2,048 tokens by default). Each global layer
+starting the next chunk (4,096 tokens by default). Each global layer
 attends to the current chunk's FP16 rows before packing them. Earlier
 chunks of that same prompt can already be quantized. This avoids
 full-prompt staging. Progress counts finished chunks plus the completed
@@ -460,6 +460,15 @@ cap. The matrix path computes FP32 softmax weights, splits each into high/low
 FP16 components for the matrix products, and accumulates in FP32. It reuses
 the existing partials and merge, without changing cache or checkpoint formats.
 The profile also shares Granite's word-level Q4_K unpacking.
+For Metal 4 prefill batches of at least 256 tokens, it also shares the
+Q4_K/Q4_K_M whole-matrix predecode path: one Q4 matrix is expanded to a
+253.5 MiB private FP16 scratch buffer and then used by the direct MPP
+product. On the M5 family, Muse's predecoded product uses a 128×32
+token/output tile by default; `MOIRAE_QWEN_F16_PREFILL_TILE=64x64`
+selects the prior tile.
+Smaller batches use the 128×32 weight-stationary tile from 64 tokens
+upward. These paths are prefill-only; one-token decode continues to use
+the Muse GEMV.
 
 ### Checkpoints, forks and rollback
 
@@ -502,6 +511,26 @@ measured after a lookup in the same running backend. Its gains were **2.0%
 and 2.9%**, not the 30-35% reduction in first-reply time after restart.
 The [separate tuning study](moirae/PERFORMANCE.md#muse-kivi-single-token-decode)
 compares two KIVI builds, not KIVI against FP16.
+
+On 2026-12-30, the shared predecode path removed repeated Q4_K unpacking
+from batched Muse prefill. Two 2,048-token trials per path changed the
+median from 219.9 to 659.9 tok/s; one controlled 8,192-token pair changed
+218.3 to 622.8 tok/s. All 48-token continuations matched byte for byte,
+and decode stayed effectively unchanged (30.60 versus 30.57 tok/s at 2K;
+29.98 versus 30.09 tok/s at 8K). A post-change 8K smoke run reached 612.8
+tok/s and used the `Q4_K` predecoded dispatch. All seven installed Muse
+oracles and the full-size KIVI kernel checks passed.
+
+Muse's predecoded FP16 product now uses a 128×32 tile, and its default
+chunk is 4,096 tokens. The wider tile and chunk remain prefill-only and
+preserve KIVI-8, checkpoint and decode formats. A cooled three-run 32,768-
+token M5 Max benchmark produced 55.461, 55.499 and 55.786 seconds, with
+nominal thermal pressure before and after each run. The 55.499-second
+median is 590.4 tok/s and 473.6 GB/s under the fixed 64×64 reference
+traffic model, **77.13% of 614 GB/s**. The current path does less scratch
+traffic, so 77.13% is reference-equivalent effective throughput, not a
+hardware counter. `MOIRAE_MUSE_PREFILL_CHUNK=2048` and
+`MOIRAE_QWEN_F16_PREFILL_TILE=64x64` restore the prior shapes.
 
 Allocated checkpoint space (`st_blocks * 512` for both files) fell by
 27.4% and 40.6%. Measure this before cloning: after an APFS clone the
@@ -603,7 +632,7 @@ its temporary root. It verifies zero-replay restore, matching primed histories,
 the cache profile and 512K context limit, and reports exact reply-token hashes.
 It does not alter the live installation.
 
-## Cooled 32K bandwidth benchmark
+## Cooled 32K decode bandwidth benchmark
 
 The common benchmark uses **32,768 tokens at decode start**, 96 generated
 tokens and each model's normal sampling settings with seed 21. It tokenizes
@@ -677,6 +706,46 @@ output records exact context, sampling, thermal state, bytes, throughput and
 reply-token hashes. These are cooled bursts, not sustained long-reply results.
 Normal sampling builds should be restored before installing.
 
+## Cooled 32K prefill bandwidth benchmark
+
+The Muse prefill benchmark is separate from the decode model above. It
+prefills one fresh 32,768-token prompt and caps generation at one token, so
+checkpoint restore and reply generation do not enter the measured interval.
+The reference-equivalent traffic model fixes the prior 64×64 product path:
+
+```text
+per prefill chunk =
+  Q4_K decoder-projection payload
+  + one FP16 scratch write
+  + ceil(chunk_tokens / 64) FP16 scratch reads
+
+bandwidth = modelled reference bytes / prefill seconds
+```
+
+This deliberately fixes the denominator to the previous implementation,
+while a faster tile and larger chunk reduce the actual scratch traffic.
+It is therefore a work-equivalent bandwidth measure, not a hardware counter
+or a claim of 75% physical DRAM occupancy.
+
+The default 4,096-token chunk and 128×32 tile measured a 55.499-second
+median across three M5 Max runs with 120 seconds of cooling and nominal
+thermal pressure before and after each run. The fixed reference workload is
+26.283512692736 TB, yielding **473.6 GB/s or 77.13% of 614 GB/s**.
+The candidate path's lower modeled traffic was 13.39968454656 TB.
+
+From the Moirae directory with a greedy Muse build:
+
+```sh
+make muse_kivi8_g128_q4_k SAMPLING=-DMOIRAE_TEMPERATURE=0
+python3 tests/benchmark_muse_kivi_prefill.py \
+  --tokens 32768 --chunk 4096 --trials 3 --cooldown 120 \
+  --tiles 128x32 --require-75
+```
+
+Use `--tiles both` to alternate 64×64 and 128×32. The benchmark rejects
+sampling builds, thermal drift, system sleep, clock changes and divergent
+reply-token hashes.
+
 ## Build, install, and dashboard
 
 The root default build includes all three KIVI runtimes and their ordinary
@@ -736,6 +805,15 @@ make -C moirae MUSE_KIVI8_G128=1 test_muse_checkpoint test_muse_oracle
 make -C moirae test_qwen3_5_kivi test_qwen3_5_kivi_checkpoint
 ```
 
+The KIVI prefill reference-equivalent bandwidth check is:
+
+```sh
+cd moirae
+python3 tests/benchmark_muse_kivi_prefill.py \
+  --tokens 32768 --chunk 4096 --trials 3 --cooldown 120 \
+  --tiles 128x32 --require-75
+```
+
 The kernel and frontend checks do not require full model weights. The
 checkpoint and oracle checks use installed model assets. Rebuild with
 normal sampling after the greedy and fixed-seed tests before installing:
@@ -754,7 +832,8 @@ The engine checks cover:
 - many split ranges and uneven final groups;
 - independent double-precision attention;
 - Metal 4 and legacy prefill;
-- Muse Q4_K projection parity and local attention after a ring wrap;
+- Muse Q4_K projection parity, 128×32/64×64 predecoded-tile parity, a
+  two-wrap 4,096-token sliding-ring append and local attention after a ring wrap;
 - 524,288-token frontend acceptance and 524,289-token rejection;
 - checkpoint digest, corruption, stale use, and zero-replay resume;
 - completed-turn APFS fork resume with identical branch continuations and
@@ -813,6 +892,8 @@ python3 -m unittest \
   [`moirae/tests/test_granite_kivi.c`](moirae/tests/test_granite_kivi.c)
 - Paired bandwidth benchmark:
   [`moirae/tests/benchmark_granite_kivi.py`](moirae/tests/benchmark_granite_kivi.py)
+- Muse prefill reference-bandwidth benchmark:
+  [`moirae/tests/benchmark_muse_kivi_prefill.py`](moirae/tests/benchmark_muse_kivi_prefill.py)
 - Muse [packing](moirae/engines/muse-glimmer/kernels/muse_kivi.metal),
   [attention](moirae/engines/muse-glimmer/kernels/muse_glimmer.metal),
   [dispatch](moirae/engines/muse-glimmer/backend/muse_forward.c) and
