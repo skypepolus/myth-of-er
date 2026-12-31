@@ -229,8 +229,9 @@ The compressed cache is not expanded wholesale.
 1. The prompt is copied to immutable token-ID storage once.
 2. Each transformer layer expands only its own prior compressed K/V into
    dense staging buffers.
-3. The incoming prompt is processed in chunks of up to 2,048 tokens by
-   default (`MOIRAE_GRANITE_PREFILL_CHUNK`).
+3. The incoming prompt uses 2,048-token chunks below 16K and 4,096-token
+   chunks for longer submissions. `MOIRAE_GRANITE_PREFILL_CHUNK` accepts
+   1-4,096 and overrides the automatic boundary.
 4. For multi-chunk prompts, hidden and normalized activations are saved
    for the next layer.
 5. Complete groups are packed after the whole submitted prompt has attended
