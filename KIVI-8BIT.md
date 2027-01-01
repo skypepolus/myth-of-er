@@ -27,6 +27,8 @@ new weight conversion, calibration or fine-tuning.
   vocabulary and vision assets with ordinary Qwen3.8. Only its 16 full-attention
   layers use KIVI; the 48 DeltaNet layers are unchanged. This experimental
   profile saves 48.4% of the K/V reservation, not of total model memory.
+  Prefill adds a file-backed dense copy of one layer's K/V: 128 MiB for
+  every 32,768 positions a conversation reaches, 2 GiB at 512K.
 
 Active tokens include the prompt and generated reply. Managed compaction
 is a Moirai policy, not a standalone engine limit. Reservations are not
@@ -581,14 +583,42 @@ and the vision tower are additional allocations.
 
 Qwen processes a chunk through all 64 layers before the next chunk. Full
 attention reads earlier packed history and the incoming chunk's FP16 K/V,
-then packs completed K groups and expired V rows. Split and flash attention
-dequantize on demand; the six query heads per KV head retain the ordinary
-attention scale and sigmoid gate. The 48 DeltaNet layers and multimodal
-position handling are unchanged. Prefill uses 2,048-token chunks below 8K
+then packs completed K groups and expired V rows. Single-token (split)
+attention dequantizes on demand. A batch expands the layer's packed history
+once into a dense FP16 copy, writes the chunk's rows after it and runs QK
+and PV on the Metal 4 tensor products. The six query heads per KV head
+retain the ordinary attention scale and sigmoid gate. The 48 DeltaNet
+layers and multimodal position handling are unchanged. Prefill uses
+2,048-token chunks below 8K
 and 8,192-token chunks for longer submissions;
 `MOIRAE_QWEN_PREFILL_CHUNK` overrides the automatic boundary from 1 to
 8,192. One-token decode uses at most 64 split ranges by default;
 `MOIRAE_QWEN_KIVI_SPLIT_RANGES` permits diagnostic caps from 1 to 256.
+
+The dense copy holds one layer at a time, 2 KiB a position for each of K
+and V. It is a sparse file in the backends' scratch directory (`MOIRAE_TMP`,
+else `/tmp`), mapped shared and unlinked as soon as it is mapped, so a
+killed backend leaves nothing behind. Metal wires a buffer whole the first
+time a dispatch takes it, whatever the dispatch touches, so the copy is
+bound 32,768 positions at a time as prompts reach them: 128 MiB of physical
+memory up to 32K tokens and 2 GiB at 512K. The memory budget counts the
+2 GiB. Where that does not fit, where the Metal library lacks the tensor
+kernels, or with `MOIRAE_QWEN_KIVI_FLASH=simd`, batches keep the earlier
+kernel, which dequantizes every tile it reads and needs no copy.
+
+The cache itself is bound whole: at 8K tokens the backend takes 19.5 to
+19.8 GiB of free memory, its 16.5 GiB reservation and 2.9 GiB of
+activations, and the first dispatch that takes the cache spends about
+0.28 s wiring it.
+
+The tensor products add in blocks of 16 where the earlier kernel added one
+term at a time, so batch attention is not bit-identical to it: 1.8% of its
+FP16 outputs differ on short prompts and 8.8% at 32K, nearly all by a unit
+in the last place, with the same RMS and largest error against a
+double-precision reference. A cache built by the earlier kernel therefore
+differs in its last bits, and a sampled reply can differ; checkpoints
+restore across the two. The 96-token reply of the 32K decode benchmark was
+the same from a cache built by either.
 
 ### Checkpoints, forks and rollback
 
@@ -756,7 +786,7 @@ the following target-context status:
 | --- | --- | ---: | ---: | ---: | --- |
 | Muse Glimmer 1.5 30B | 128×32, 4K chunks | 26.2835 TB | 55.499 s median | **473.6 GB/s (77.13%)** | pass |
 | Granite 4.2 30B Extended | 128×64, 4K chunks, 64-query attention | 29.7295 TB | 60.493 s median | **491.5 GB/s (80.04%)** | pass |
-| Qwen3.8 27B YaRN 512K | 128×48, 8K chunks | 25.1631 TB | 79.632 s | **316.0 GB/s (51.47%)** | not met |
+| Qwen3.8 27B YaRN 512K | 128×48, 8K chunks, tensor attention | 25.1631 TB | 47.137 s median | **533.8 GB/s (86.94%)** | pass |
 
 Granite's figure is the median of three runs with 75 seconds of cooling
 (58.922-61.197 s, 79.12-82.18%). Its 64-query attention kernel took it from
@@ -764,13 +794,22 @@ a 78.740-second median (61.49%) to 63.800 s (75.89%), and letting the
 weight products run without a barrier on every K tile took it from 63.477 s
 to 60.493 s in a second set of three pairs. Two Muse pairs with the same
 change measured 53.840 s against 54.503 s (79.51% against 78.54%); the Muse
-row keeps its earlier three-run figure. Qwen is a
-diagnostic target-context run, not a three-run median. The 75% prefill
-requirement is therefore **not yet achieved across all KIVI engines**:
-committed one dispatch at a time, 46% of Qwen's 32K GPU time is KIVI flash
-attention. Tile, chunk, attention-sharing and 128×128 experiments that were
-slower or failed parity were removed; [the Moirae performance log](moirae/PERFORMANCE.md)
-records their exact results.
+row keeps its earlier three-run figure.
+
+Qwen's figure is the median of three cooled pairs (47.134-47.752 s,
+85.82-86.95%) against 76.481 s (53.58%) for its earlier attention kernel,
+which took 46% of the GPU time of a 32K prompt. Nine cooled runs span
+84.40-86.95%. Batch attention now runs on the Metal 4 tensor products over
+a dense copy of the layer's K/V, with the same error as the earlier kernel
+but not the same bytes; see [Layout and attention](#layout-and-attention).
+Decode is unchanged at 75.24% (75.09-75.24%) in three cooled runs.
+
+The 75% prefill figure is therefore **met by all three KIVI engines** at
+32K. Granite's and Muse's changes are byte-identical to the kernels they
+replaced; Qwen's is equal in error. Tile, chunk, attention-sharing and
+128×128 experiments that were slower or failed parity were removed;
+[the Moirae performance log](moirae/PERFORMANCE.md) records their exact
+results.
 
 From the Moirae directory with a greedy Muse build:
 
@@ -883,6 +922,9 @@ The engine checks cover:
   final context position with synthetic attention;
 - Qwen packed append chunk invariance, partial-block rollback across group
   boundaries, cold APFS fork resume and corrupt-cache replay;
+- Qwen's tensor prefill attention against a double-precision reference and
+  against the SIMD-group kernel, whose RMS error it may exceed by at most
+  1%, from dense K/V and from a packed history expanded by `q35_kivi_expand`;
 - Granite greedy continuations and Muse text, tool and multimodal oracles.
 
 With the gateway and proxy built, check the prefill/replay distinction and
@@ -935,6 +977,9 @@ python3 -m unittest \
   [`moirae/tests/benchmark_granite_kivi.py`](moirae/tests/benchmark_granite_kivi.py)
 - Muse prefill reference-bandwidth benchmark:
   [`moirae/tests/benchmark_muse_kivi_prefill.py`](moirae/tests/benchmark_muse_kivi_prefill.py)
+- Qwen [packing and expansion](moirae/engines/qwen3.5/kernels/qwen3_5_kivi.metal),
+  [attention](moirae/engines/qwen3.5/kernels/qwen3_5.metal) and
+  [dispatch and dense copy](moirae/engines/qwen3.5/backend/qwen3_5_forward.c)
 - Muse [packing](moirae/engines/muse-glimmer/kernels/muse_kivi.metal),
   [attention](moirae/engines/muse-glimmer/kernels/muse_glimmer.metal),
   [dispatch](moirae/engines/muse-glimmer/backend/muse_forward.c) and
