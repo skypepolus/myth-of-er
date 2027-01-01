@@ -474,7 +474,11 @@ Q4_K/Q4_K_M whole-matrix predecode path: one Q4 matrix is expanded to a
 product. On the M5 family, Muse uses a 128×32 token/output tile, Granite KIVI
 uses 128×64, and Qwen3.8 KIVI Q4_K_M uses 128×48.
 `MOIRAE_QWEN_F16_PREFILL_TILE=128x32` restores the shared prior tile and
-`64x64` selects the older tile.
+`64x64` selects the older tile. Up to a K of 24,576 the product's SIMD
+groups run without a barrier on every 32-value step of K; Granite's
+32,768-wide MLP down projection keeps it, and
+`MOIRAE_QWEN_F16_PREFILL_FREE_K=0` restores it everywhere. The output bytes
+are the same either way.
 Smaller batches use the 128×32 weight-stationary tile from 64 tokens
 upward. These paths are prefill-only; one-token decode continues to use
 the Muse GEMV.
@@ -751,12 +755,16 @@ the following target-context status:
 | KIVI engine | Current prefill shape | 64×64 reference bytes | Latest 32K time | Effective bandwidth | 75% result |
 | --- | --- | ---: | ---: | ---: | --- |
 | Muse Glimmer 1.5 30B | 128×32, 4K chunks | 26.2835 TB | 55.499 s median | **473.6 GB/s (77.13%)** | pass |
-| Granite 4.2 30B Extended | 128×64, 4K chunks, 64-query attention | 29.7295 TB | 63.800 s median | **466.0 GB/s (75.89%)** | pass, narrowly |
+| Granite 4.2 30B Extended | 128×64, 4K chunks, 64-query attention | 29.7295 TB | 60.493 s median | **491.5 GB/s (80.04%)** | pass |
 | Qwen3.8 27B YaRN 512K | 128×48, 8K chunks | 25.1631 TB | 79.632 s | **316.0 GB/s (51.47%)** | not met |
 
 Granite's figure is the median of three runs with 75 seconds of cooling
-(62.854-64.239 s, 75.37-77.03%); with its earlier 32-query attention kernel
-the same three pairs measured a 78.740-second median, 61.49%. Qwen is a
+(58.922-61.197 s, 79.12-82.18%). Its 64-query attention kernel took it from
+a 78.740-second median (61.49%) to 63.800 s (75.89%), and letting the
+weight products run without a barrier on every K tile took it from 63.477 s
+to 60.493 s in a second set of three pairs. Two Muse pairs with the same
+change measured 53.840 s against 54.503 s (79.51% against 78.54%); the Muse
+row keeps its earlier three-run figure. Qwen is a
 diagnostic target-context run, not a three-run median. The 75% prefill
 requirement is therefore **not yet achieved across all KIVI engines**:
 committed one dispatch at a time, 46% of Qwen's 32K GPU time is KIVI flash
