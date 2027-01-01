@@ -238,6 +238,13 @@ The compressed cache is not expanded wholesale.
    to exact FP16 K/V within the prompt.
 6. The next layer starts.
 
+Prefill attention reads those staging buffers in 32-key tiles. Where the
+Metal 4 cooperative tensor layout allows it, eight SIMD groups take 64
+queries of a head and each thread accumulates its share of the PV product
+in registers; the results are bit-identical to the earlier 32-query kernel,
+which `MOIRAE_GRANITE_ATTENTION_QUERY_TILE=32` selects and which remains
+the fallback for any other layout.
+
 This layer-major design retains exact in-prompt prefill attention without
 allocating a 512K dense cache for every layer at once. At full active
 capacity the two dense per-layer staging buffers occupy 2 GiB, and the
@@ -744,12 +751,16 @@ the following target-context status:
 | KIVI engine | Current prefill shape | 64×64 reference bytes | Latest 32K time | Effective bandwidth | 75% result |
 | --- | --- | ---: | ---: | ---: | --- |
 | Muse Glimmer 1.5 30B | 128×32, 4K chunks | 26.2835 TB | 55.499 s median | **473.6 GB/s (77.13%)** | pass |
-| Granite 4.2 30B Extended | 128×64, 4K chunks | 29.7295 TB | 78.666 s | **377.9 GB/s (61.55%)** | not met |
+| Granite 4.2 30B Extended | 128×64, 4K chunks, 64-query attention | 29.7295 TB | 63.800 s median | **466.0 GB/s (75.89%)** | pass, narrowly |
 | Qwen3.8 27B YaRN 512K | 128×48, 8K chunks | 25.1631 TB | 79.632 s | **316.0 GB/s (51.47%)** | not met |
 
-Granite and Qwen are diagnostic target-context runs, not three-run medians.
-The 75% prefill requirement is therefore **not yet achieved across all KIVI
-engines**. Tile, chunk, attention-sharing and 128×128 experiments that were
+Granite's figure is the median of three runs with 75 seconds of cooling
+(62.854-64.239 s, 75.37-77.03%); with its earlier 32-query attention kernel
+the same three pairs measured a 78.740-second median, 61.49%. Qwen is a
+diagnostic target-context run, not a three-run median. The 75% prefill
+requirement is therefore **not yet achieved across all KIVI engines**:
+committed one dispatch at a time, 46% of Qwen's 32K GPU time is KIVI flash
+attention. Tile, chunk, attention-sharing and 128×128 experiments that were
 slower or failed parity were removed; [the Moirae performance log](moirae/PERFORMANCE.md)
 records their exact results.
 
@@ -852,6 +863,8 @@ The engine checks cover:
 - many split ranges and uneven final groups;
 - independent double-precision attention;
 - Metal 4 and legacy prefill;
+- Granite's 64-query prefill attention against the 32-query kernel, bit for
+  bit, from aligned and unaligned positions with full and partial tiles;
 - Muse Q4_K projection parity, 128×32/64×64 predecoded-tile parity, a
   two-wrap 4,096-token sliding-ring append and local attention after a ring wrap;
 - 524,288-token frontend acceptance and 524,289-token rejection;
