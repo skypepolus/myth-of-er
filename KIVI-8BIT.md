@@ -487,7 +487,11 @@ the Muse GEMV.
 
 ### Checkpoints, forks and rollback
 
-Muse KIVI keeps its live GPU cache separate from its durable checkpoint:
+Muse KIVI keeps its live GPU cache separate from its durable checkpoint. The
+live cache is a sparse file in the backends' scratch directory (`MOIRAE_TMP`,
+else `/tmp`), mapped shared and unlinked as soon as it is mapped, so a killed
+backend leaves nothing there. That volume needs 7.8 GiB free when the
+backend starts. The durable files are in the session directory:
 
 - `attention.kv` starts with `MUSKV801`. For each completed group `g`
   (numbered from zero), the engine appends `K[g]` and, when `g > 0`,
@@ -622,7 +626,10 @@ the same from a cache built by either.
 
 ### Checkpoints, forks and rollback
 
-The live packed cache is separate from the durable files:
+The live packed cache is separate from the durable files. Like Muse's, it
+is a sparse file in the scratch directory without a name once it is mapped;
+that volume needs 17.5 GiB free when the backend starts. The durable files
+are in the session directory:
 
 - `attention.kv` starts with `Q35KV801`. Completed group `g` appends `K[g]`
   and, for `g > 0`, `V[g-1]` for each full-attention layer.
@@ -802,7 +809,8 @@ which took 46% of the GPU time of a 32K prompt. Nine cooled runs span
 84.40-86.95%. Batch attention now runs on the Metal 4 tensor products over
 a dense copy of the layer's K/V, with the same error as the earlier kernel
 but not the same bytes; see [Layout and attention](#layout-and-attention).
-Decode is unchanged at 75.24% (75.09-75.24%) in three cooled runs.
+Decode is unchanged: 75.24% (75.09-75.24%) in three cooled runs, and 75.30%
+in nine after the live cache became a file.
 
 The 75% prefill figure is therefore **met by all three KIVI engines** at
 32K. Granite's and Muse's changes are byte-identical to the kernels they
@@ -946,6 +954,10 @@ python3 -m unittest \
   at 524,288 tokens for Granite or 1,048,576 tokens for Muse.
 - Granite's 66.03125 GiB cache and 10 GiB prefill staging are in addition
   to the weights and smaller activations. The dashboard estimates 95.5 GiB.
+- The Qwen and Muse KIVI live caches and Qwen's dense prefill copy are
+  file-backed scratch. A backend does not start without room for its cache
+  on the `MOIRAE_TMP` volume, and macOS can write the cache there when
+  memory runs short.
 - Bandwidth is machine-specific. The 40-range split and Metal kernel shape
   were selected on an M5 Max.
 - Sustained replies will be slower than these short 96-token samples as the
