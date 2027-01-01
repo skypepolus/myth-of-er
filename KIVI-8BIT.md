@@ -784,14 +784,16 @@ The default 4,096-token chunk and 128×32 tile measured a 55.499-second
 median across three M5 Max runs with 120 seconds of cooling and nominal
 thermal pressure before and after each run. The fixed reference workload is
 26.283512692736 TB, yielding **473.6 GB/s or 77.13% of 614 GB/s**.
-The candidate path's lower modeled traffic was 13.39968454656 TB.
+The candidate path's lower modeled traffic was 13.39968454656 TB. Repeated
+with the weight products free of their K-tile barrier, the same check
+measures 51.350, 51.395 and 51.567 seconds: **511.4 GB/s or 83.29%**.
 
 The same fixed-traffic definition applied to the current 32K profiles gives
 the following target-context status:
 
 | KIVI engine | Current prefill shape | 64×64 reference bytes | Latest 32K time | Effective bandwidth | 75% result |
 | --- | --- | ---: | ---: | ---: | --- |
-| Muse Glimmer 1.5 30B | 128×32, 4K chunks | 26.2835 TB | 55.499 s median | **473.6 GB/s (77.13%)** | pass |
+| Muse Glimmer 1.5 30B | 128×32, 4K chunks | 26.2835 TB | 51.395 s median | **511.4 GB/s (83.29%)** | pass |
 | Granite 4.2 30B Extended | 128×64, 4K chunks, 64-query attention | 29.7295 TB | 60.493 s median | **491.5 GB/s (80.04%)** | pass |
 | Qwen3.8 27B YaRN 512K | 128×48, 8K chunks, tensor attention | 25.1631 TB | 47.137 s median | **533.8 GB/s (86.94%)** | pass |
 
@@ -800,8 +802,9 @@ Granite's figure is the median of three runs with 75 seconds of cooling
 a 78.740-second median (61.49%) to 63.800 s (75.89%), and letting the
 weight products run without a barrier on every K tile took it from 63.477 s
 to 60.493 s in a second set of three pairs. Two Muse pairs with the same
-change measured 53.840 s against 54.503 s (79.51% against 78.54%); the Muse
-row keeps its earlier three-run figure.
+change measured 53.840 s against 54.503 s (79.51% against 78.54%) with 75
+seconds of cooling; the Muse row is the three-run check above with 120
+seconds (83.01-83.36%), which measured 77.13% before that change.
 
 Qwen's figure is the median of three cooled pairs (47.134-47.752 s,
 85.82-86.95%) against 76.481 s (53.58%) for its earlier attention kernel,
