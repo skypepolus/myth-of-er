@@ -46,11 +46,14 @@ Both compact managed conversations in the live session at 262,144 tokens. The se
 `qwen3.8-27b-512k-q4_k_m` profile uses the same assets with static YaRN factor 2,
 a 32 GiB KV cache, and the same 262,144-token managed checkpoint boundary.
 
-The default build includes both Muse runtimes. Install `muse-glimmer-1.5-30b` once.
-Select `muse-glimmer-1.5-30b-q4_k` for ordinary FP16 K/V or the experimental
+The default build includes three Muse runtimes. Install `muse-glimmer-1.5-30b` once.
+Select `muse-glimmer-1.5-30b-q4_k` for ordinary FP16 K/V, the experimental
 `muse-glimmer-1.5-30b-kivi8-g128-q4_k` for a 6.78 GiB K/V reservation instead of
-13.08 GiB. Both have a 1M context; they share weights, not session state.
-See [Muse KIVI measurements](moirae/PERFORMANCE.md#muse-glimmer-15-kivi-8-g128).
+13.08 GiB, or `muse-glimmer-1.5-30b-w4a8-q4_k` for INT8 activations on the INT4
+weights, the arithmetic of Meta's engine: prompts about 1.6 times as fast, output
+further from the reference. All have a 1M context; they share weights, not session state.
+See the [Muse KIVI](moirae/PERFORMANCE.md#muse-glimmer-15-kivi-8-g128) and
+[W4A8](moirae/PERFORMANCE.md#muse-glimmer-15-w4a8-int8-activations-on-the-int4-weights) measurements.
 
 `make help` lists everything, including `make app` for the dashboard window. The installation
 also includes `ananke-tui` and `ananke-approvals`. `ananke-tui` is the preferred
@@ -108,7 +111,7 @@ conversation (the dashboard, the terminal, the Moirai client) lets Qwen search i
 **In the terminal dashboard:** press `n` to list the supported models. Press uppercase `I`, enter
 `qwen3.8-27b`, `qwen3.8-27b-512k-q4_k_m`,
 `granite-4.2-30b-512k-q4_k_m`, `granite-4.2-30b-512k-kivi8-g128-q4_k_m`,
-`muse-glimmer-1.5-30b`, `muse-glimmer-1.5-30b-kivi8-g128-q4_k`,
+`muse-glimmer-1.5-30b`, `muse-glimmer-1.5-30b-kivi8-g128-q4_k`, `muse-glimmer-1.5-30b-w4a8-q4_k`,
 or `all-MiniLM-L6-v2`, and enter a precision
 (`q4_k_m` for Qwen/Granite, `q4_k` for Muse or `fp32` for MiniLM; blank uses the
 installer default). The native TUI runs preflight, accepts the catalog's Apache-2.0 license on this explicit install
